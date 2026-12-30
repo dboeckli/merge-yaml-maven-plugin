@@ -156,6 +156,9 @@ Release steps:
    release commit/tag, attaches sources and Javadoc JARs, signs all artifacts with GPG
    and publishes the bundle via the Central Portal (`autoPublish=true`, waits for
    `published`), then commits the next `-SNAPSHOT` version.
+4. After a successful publish it creates a GitHub Release for the release tag with
+   auto-generated release notes (categories/exclusions configured in
+   [`.github/release.yml`](.github/release.yml)).
 
 ## License
 

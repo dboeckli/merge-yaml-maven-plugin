@@ -142,3 +142,18 @@ jobs:
           fi
           done
           ./mvnw -B -Pcentral release:prepare release:perform
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          TAG=$(git describe --tags --abbrev=0 --match 'merge-yaml-maven-plugin-*')
+          if [ -z "${TAG}" ]; then
+            echo "::error::Could not determine release tag"
+            exit 1
+          fi
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            echo "::notice::GitHub Release ${TAG} already exists"
+          else
+            gh release create "${TAG}" --repo "${GITHUB_REPOSITORY}" --verify-tag --generate-notes --title "${TAG}"
+          fi
