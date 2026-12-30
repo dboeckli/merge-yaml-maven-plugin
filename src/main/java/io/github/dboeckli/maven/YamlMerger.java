@@ -103,7 +103,7 @@ final class YamlMerger {
             mergeMapValue(key, existingValue, yamlValue);
         }
         else if (yamlValue instanceof List) {
-            mergeLists(mergedResult, key, yamlValue);
+            mergeLists(mergedResult, key, (List<?>) yamlValue);
         }
         else if (isScalar(yamlValue)) {
             mergedResult.put(key, yamlValue);
@@ -141,13 +141,13 @@ final class YamlMerger {
     }
 
     @SuppressWarnings("unchecked")
-    private static void mergeLists(Map<String, Object> mergedResult, String key, Object yamlValue) {
-        if (!(yamlValue instanceof List && mergedResult.get(key) instanceof List)) {
+    private static void mergeLists(Map<String, Object> mergedResult, String key, List<?> yamlValue) {
+        if (!(mergedResult.get(key) instanceof List)) {
             throw new IllegalArgumentException("Cannot merge a list with a non-list: " + key);
         }
 
         List<Object> originalList = (List<Object>) mergedResult.get(key);
-        originalList.addAll((List<Object>) yamlValue);
+        originalList.addAll(yamlValue);
     }
 
 }
