@@ -98,9 +98,12 @@ jobs:
           distribution: "liberica"
           cache: "maven"
 
+      - name: Ensure plugin reporting config in release POM
+        run: python3 .github/workflows/scripts/ensure_plugin_reporting.py release-src/pom.xml release-src/site-pom.xml
+
       - name: Generate Maven site
         working-directory: release-src
-        run: ./mvnw -B site
+        run: ./mvnw -B -f site-pom.xml org.apache.maven.plugins:maven-site-plugin:3.22.0:site
 
       - name: Prepare gh-pages site storage
         shell: bash
