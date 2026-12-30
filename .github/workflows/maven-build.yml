@@ -1,0 +1,131 @@
+name: Maven Build
+run-name: >
+  ${{ github.workflow }}: ${{ github.event_name }} for ${{ github.ref_name }} by @${{ github.actor }}
+
+env:
+  JAVA_VERSION: 25
+  # Use the committed CI settings (Maven Central mirror + GitHub Packages server).
+  # MAVEN_ARGS is picked up by every mvn invocation, including the version script.
+  MAVEN_ARGS: "-s ${{ github.workspace }}/.github/workflows/maven-settings.xml -Daether.connector.http.retryHandler.count=5"
+
+on:
+  push:
+    branches: ["main", "master", "feature/**", "release/**"]
+  pull_request:
+    branches: ["main", "master"]
+  schedule:
+    - cron: "23 13 1-31/2 * *" # every 2 days at 13:23 UTC (odd days, staggered)
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+
+    outputs:
+      BRANCH_MVN_VERSION: ${{ steps.set_version.outputs.BRANCH_MVN_VERSION }}
+      BRANCH_NAME: ${{ steps.set_version.outputs.BRANCH_NAME }}
+      MVN_VERSION: ${{ steps.set_version.outputs.MVN_VERSION }}
+      ARTIFACT_ID: ${{ steps.set_version.outputs.ARTIFACT_ID }}
+      GROUP_ID: ${{ steps.set_version.outputs.GROUP_ID }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: mfinelli/setup-shfmt@3322b7e3451eefe35e3b34bc5f22218f232096f2 # v5.0.0
+        with:
+          shfmt-version: 3.15.0
+
+      - name: Set Maven Versions
+        id: set_version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: |
+          "${GITHUB_WORKSPACE}/.github/workflows/scripts/set_maven_version.sh"
+
+      - name: Show variables
+        shell: bash
+        env:
+          ALLMYOUTPUT: ${{ toJSON(steps.set_version.outputs) }}
+        run: |
+          echo "### ALLMYOUTPUT: $ALLMYOUTPUT"
+          echo "Clean Branch Name: ${{ steps.set_version.outputs.BRANCH_NAME }}" >> $GITHUB_STEP_SUMMARY
+          echo "Group ID: ${{ steps.set_version.outputs.GROUP_ID }}" >> $GITHUB_STEP_SUMMARY
+          echo "Artifact ID: ${{ steps.set_version.outputs.ARTIFACT_ID }}" >> $GITHUB_STEP_SUMMARY
+          echo "Original Maven version: ${{ steps.set_version.outputs.MVN_VERSION }}" >> $GITHUB_STEP_SUMMARY
+          echo "Calculated Maven Version: ${{ steps.set_version.outputs.BRANCH_MVN_VERSION }}" >> $GITHUB_STEP_SUMMARY
+
+  build:
+    runs-on: ubuntu-latest
+
+    needs: [setup]
+    if: endsWith(needs.setup.outputs.MVN_VERSION, '-SNAPSHOT')
+
+    permissions:
+      contents: read
+      packages: write
+      checks: write
+      pull-requests: write
+      actions: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: mfinelli/setup-shfmt@3322b7e3451eefe35e3b34bc5f22218f232096f2 # v5.0.0
+        with:
+          shfmt-version: 3.15.0
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: "liberica"
+          cache: "maven"
+
+      - name: Run Maven Build
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          BRANCH_MVN_VERSION: ${{ needs.setup.outputs.BRANCH_MVN_VERSION }}
+          BRANCH_NAME: ${{ needs.setup.outputs.BRANCH_NAME }}
+        run: |
+          set -o pipefail
+          set -o nounset
+          set -o errexit
+
+          required_params=("GITHUB_ACTOR" "GITHUB_TOKEN" "BRANCH_MVN_VERSION" "BRANCH_NAME")
+          for param in "${required_params[@]}"; do
+            if [ -z "${!param}" ]; then
+              echo "::error::Required parameter $param is not set"
+              exit 1
+            fi
+          done
+
+          if [[ "${BRANCH_NAME}" == "master" || "${BRANCH_NAME}" == "main" ]]; then
+            echo "::notice::### Build of Master. Version: $BRANCH_MVN_VERSION"
+          else
+            echo "::notice::### Build of Branch ${BRANCH_NAME}. Version: $BRANCH_MVN_VERSION"
+            ./mvnw -B versions:set -e -DnewVersion="$BRANCH_MVN_VERSION"
+          fi
+          if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
+            echo "::notice::### Pull Request: running ./mvnw verify (no deploy/publish)"
+            ./mvnw -B -e verify
+          else
+            ./mvnw -B -e deploy
+          fi
+
+      - name: Publish Test Results
+        uses: EnricoMi/publish-unit-test-result-action@da5b7be67623cd59bbbd1a0ce4f022050a55605f # v2.26.0
+        if: always()
+        with:
+          files: |
+            ./target/surefire-reports/TEST-*.xml
+            ./target/failsafe-reports/TEST-*.xml
+            ./target/invoker-reports/BUILD-*.xml

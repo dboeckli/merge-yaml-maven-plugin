@@ -10,6 +10,10 @@
   <description>Maven plugin to merge YAML files (drop-in replacement for the unmaintained cd.connect.maven:merge-yaml-plugin)</description>
   <url>https://github.com/dboeckli/merge-yaml-maven-plugin</url>
 
+  <organization>
+    <name>dboeckli</name>
+  </organization>
+
   <licenses>
     <license>
       <name>Apache License, Version 2.0</name>
@@ -31,6 +35,14 @@
     <tag>HEAD</tag>
     <url>https://github.com/dboeckli/merge-yaml-maven-plugin</url>
   </scm>
+
+  <distributionManagement>
+    <repository>
+      <id>github</id>
+      <name>GitHub dboeckli Apache Maven Packages</name>
+      <url>https://maven.pkg.github.com/dboeckli/merge-yaml-maven-plugin</url>
+    </repository>
+  </distributionManagement>
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
