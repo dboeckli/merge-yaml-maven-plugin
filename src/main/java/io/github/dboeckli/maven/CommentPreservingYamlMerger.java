@@ -51,7 +51,11 @@ final class CommentPreservingYamlMerger {
     static String merge(List<File> files, Map<String, Object> scope, String varSubstitution,
             DumperOptions.FlowStyle flowStyle, boolean escapeHtml, MergeOptions options, int indentSize, int lineLength)
             throws IOException {
-        LoadSettings loadSettings = LoadSettings.builder().setParseComments(true).setSchema(new CoreSchema()).build();
+        LoadSettings loadSettings = LoadSettings.builder()
+            .setParseComments(true)
+            .setAllowNonScalarKeys(true)
+            .setSchema(new CoreSchema())
+            .build();
         MappingNode merged = new MappingNode(Tag.MAP, new ArrayList<NodeTuple>(), FlowStyle.BLOCK);
         for (File file : files) {
             String content = YamlMerger.readAndSubstitute(file, scope, varSubstitution, escapeHtml);
