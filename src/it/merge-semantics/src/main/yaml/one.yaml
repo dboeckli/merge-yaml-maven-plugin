@@ -1,0 +1,7 @@
+service:
+  name: demo
+  replicas: 1
+  nullable: null
+  greeting: "Grüße"
+  flags:
+    - one

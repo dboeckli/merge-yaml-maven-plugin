@@ -1,5 +1,7 @@
 /*
  * Copyright 2026 dboeckli
+ * Copyright Connect / Richard Vowles (merge-yaml-plugin)
+ * Copyright 2013-2015 Jonathan Cobb (merge-yml)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,9 +15,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  *
- * Based on merge-yaml-plugin by Richard Vowles (Connect, Apache-2.0,
- * https://github.com/featurehub-io/java-cloud-utils) and merge-yml by
- * Jonathan Cobb (Apache-2.0, https://github.com/cobbzilla/merge-yml).
+ * Modified by dboeckli. Based on merge-yaml-plugin by Richard Vowles (Connect,
+ * Apache-2.0, https://github.com/featurehub-io/java-cloud-utils) and merge-yml
+ * by Jonathan Cobb (Apache-2.0, https://github.com/cobbzilla/merge-yml).
  */
 package io.github.dboeckli.maven;
 

@@ -186,6 +186,16 @@ class YamlMergerTest {
     }
 
     @Test
+    void supportsBooleanAndIntegerScalars() throws Exception {
+        File file = yaml("scalars.yaml", "flag: true\ncount: 1\n");
+
+        Map<String, Object> result = merge("NONE", file);
+
+        assertEquals(true, result.get("flag"));
+        assertEquals(1, result.get("count"));
+    }
+
+    @Test
     void failsWhenMergingMapIntoNonSimpleElement() throws Exception {
         File first = yaml("first.yaml", "foo:\n  - one\n");
         File second = yaml("second.yaml", "foo:\n  bar: true\n");
