@@ -68,6 +68,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+      checks: write
+      pull-requests: write
+      actions: read
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -117,3 +120,11 @@ jobs:
           else
             ./mvnw -B -e deploy
           fi
+
+      - name: Publish Test Results
+        uses: EnricoMi/publish-unit-test-result-action@da5b7be67623cd59bbbd1a0ce4f022050a55605f # v2.26.0
+        if: always()
+        with:
+          files: |
+            ./target/surefire-reports/TEST-*.xml
+            ./target/failsafe-reports/TEST-*.xml

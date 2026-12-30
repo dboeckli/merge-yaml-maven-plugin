@@ -94,8 +94,12 @@ The configuration is drop-in compatible with `cd.connect.maven:merge-yaml-plugin
 ./mvnw verify
 ```
 
-The build runs the `maven-invoker-plugin` integration tests under
-`src/it` (`two-files`, `two-files-flow`, `two-files-varsubstitution-none`).
+The build runs:
+
+- JUnit 5 unit tests (`YamlMergerTest`) via Maven Surefire, producing JUnit XML
+  reports in `target/surefire-reports`.
+- `maven-invoker-plugin` integration tests under `src/it` (`two-files`,
+  `two-files-flow`, `two-files-varsubstitution-none`).
 
 ## CI
 
@@ -105,6 +109,7 @@ GitHub Actions workflow [`maven-build.yml`](.github/workflows/maven-build.yml):
 - Push to `main`/`master`/`feature/**`/`release/**` and scheduled runs:
   `./mvnw deploy` as a branch-versioned snapshot to GitHub Packages.
 - Uses the committed Maven settings (Maven Central mirror + GitHub Packages server).
+- Publishes the Surefire/Failsafe JUnit reports to the pull request checks.
 
 ## License
 
