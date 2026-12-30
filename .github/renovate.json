@@ -1,10 +1,31 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
+  "ignorePresets": ["workarounds:javaLTSVersions"],
+  "customDatasources": {
+    "custom_java": {
+      "defaultRegistryUrlTemplate": "https://api.bell-sw.com/v1/liberica/versions",
+      "format": "json",
+      "transformTemplates": [
+        "{ \"releases\": $map($[LTS=true and GA=true], function($v) { { \"version\": $string($v.featureVersion) } }) }"
+      ]
+    }
+  },
   "packageRules": [
     {
       "matchManagers": ["maven"],
       "registryUrls": ["https://maven-central.storage-download.googleapis.com/maven2/"]
+    }
+  ],
+  "customManagers": [
+    {
+      "description": "Parse and change JAVA_VERSION in GitHub workflows",
+      "customType": "regex",
+      "datasourceTemplate": "custom.custom_java",
+      "depNameTemplate": "java",
+      "managerFilePatterns": ["/^\\.github\\/workflows\\/maven-build\\.ya?ml$/"],
+      "matchStrings": ["  JAVA_VERSION:[\\t ]*(?<currentValue>\\d+)"],
+      "autoReplaceStringTemplate": "  JAVA_VERSION: {{{newValue}}}"
     }
   ]
 }
