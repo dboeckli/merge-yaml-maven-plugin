@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="merge-yaml-maven-plugin — maintained Maven plugin to merge multiple YAML files into one.">
+<title>merge-yaml-maven-plugin</title>
+<style>
+  :root {
+    --bg: #f6f8fa; --fg: #1f2328; --muted: #59636e; --card: #ffffff;
+    --border: #d1d9e0; --accent: #0969da; --code: #eaeef2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0d1117; --fg:#e6edf3; --muted:#8d96a0; --card:#161b22;
+      --border:#30363d; --accent:#4493f8; --code:#21262d; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg); color: var(--fg); line-height: 1.6; }
+  header, main, footer { max-width: 920px; margin: 0 auto; padding: 0 20px; }
+  header { padding-top: 48px; padding-bottom: 16px; }
+  h1 { font-size: 2rem; margin: 0 0 8px; letter-spacing: -0.02em; }
+  h2 { font-size: 1.25rem; margin: 32px 0 12px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+  p { margin: 8px 0; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .sub { color: var(--muted); margin: 0 0 12px; }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+  .links a { background: var(--code); color: var(--fg); padding: 5px 11px; border-radius: 999px; font-size: 0.85rem; }
+  .links a:hover { outline: 1px solid var(--accent); text-decoration: none; }
+  pre { background: var(--code); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+    overflow-x: auto; font-size: 0.85rem; line-height: 1.45; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { text-align: left; border: 1px solid var(--border); padding: 8px 10px; vertical-align: top; }
+  th { background: var(--card); }
+  ul { padding-left: 20px; }
+  footer { color: var(--muted); font-size: 0.82rem; padding: 24px 20px 48px; border-top: 1px solid var(--border); margin-top: 40px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>merge-yaml-maven-plugin</h1>
+  <p class="sub">Maintained, standalone replacement for the unmaintained Maven plugin
+    <code>cd.connect.maven:merge-yaml-plugin</code> (<code>1.4</code>). Merges multiple YAML files
+    into a single output file, with modernized dependencies and Maven 4 compatibility.</p>
+  <div class="links">
+    <a href="https://github.com/dboeckli/merge-yaml-maven-plugin">GitHub Repository</a>
+    <a href="https://github.com/dboeckli/merge-yaml-maven-plugin/blob/main/README.md">README</a>
+    <a href="latest/plugin-info.html">Plugin Docs</a>
+    <a href="https://github.com/dboeckli/merge-yaml-maven-plugin/actions/workflows/maven-build.yml">CI Build</a>
+    <a href="https://sonarcloud.io/project/overview?id=dboeckli_merge-yaml-maven-plugin">SonarCloud</a>
+    <a href="https://central.sonatype.com/artifact/io.github.dboeckli/merge-yaml-maven-plugin/1.0.0">Maven Central</a>
+    <a href="https://github.com/dboeckli/merge-yaml-maven-plugin/issues/4">Renovate</a>
+    <a href="https://github.com/dboeckli/merge-yaml-maven-plugin/blob/main/NOTICE">NOTICE</a>
+  </div>
+</header>
+<main>
+  <h2>Plugin Documentation</h2>
+  <ul id="version-list">
+    <li><a href="latest/plugin-info.html">Latest plugin documentation</a></li>
+  </ul>
+  <script>
+  (async () => {
+    const list = document.getElementById("version-list");
+    try {
+      const response = await fetch("versions.json", { cache: "no-store" });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (!data || !Array.isArray(data.versions) || data.versions.length === 0) return;
+      const items = [];
+      if (data.latest) {
+        const latestItem = document.createElement("li");
+        const latestLink = document.createElement("a");
+        latestLink.href = "latest/plugin-info.html";
+        latestLink.textContent = `Latest (${data.latest})`;
+        latestItem.appendChild(latestLink);
+        items.push(latestItem);
+      }
+      for (const version of data.versions) {
+        const item = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = `${encodeURIComponent(version)}/plugin-info.html`;
+        link.textContent = version === data.latest ? `${version} (latest)` : version;
+        item.appendChild(link);
+        items.push(item);
+      }
+      list.replaceChildren(...items);
+    } catch (error) {
+      // Keep the static fallback link above if versions.json is unavailable.
+    }
+  })();
+  </script>
+
+  <h2>Coordinates</h2>
+  <pre><code>&lt;plugin&gt;
+  &lt;groupId&gt;io.github.dboeckli&lt;/groupId&gt;
+  &lt;artifactId&gt;merge-yaml-maven-plugin&lt;/artifactId&gt;
+  &lt;version&gt;1.0.0&lt;/version&gt;
+&lt;/plugin&gt;</code></pre>
+  <ul>
+    <li>Goal prefix: <code>merge-yaml</code></li>
+    <li>Goal: <code>mergeYaml</code></li>
+    <li>Packaging: <code>maven-plugin</code></li>
+    <li>Requires: JDK 17+ (CI builds with JDK 25), Maven 3.10+ or Maven 4</li>
+    <li>Releases: <a href="https://central.sonatype.com/artifact/io.github.dboeckli/merge-yaml-maven-plugin/1.0.0">Maven Central</a>
+      · <a href="https://repo1.maven.org/maven2/io/github/dboeckli/merge-yaml-maven-plugin/1.0.0/merge-yaml-maven-plugin-1.0.0.pom">POM</a>
+      · <a href="https://repo1.maven.org/maven2/io/github/dboeckli/merge-yaml-maven-plugin/1.0.0/merge-yaml-maven-plugin-1.0.0.jar">JAR</a>
+      · <a href="https://repo1.maven.org/maven2/io/github/dboeckli/merge-yaml-maven-plugin/maven-metadata.xml">maven-metadata.xml</a></li>
+    <li>Snapshots: <code>https://maven.pkg.github.com/dboeckli/merge-yaml-maven-plugin</code></li>
+  </ul>
+
+  <h2>Usage</h2>
+  <pre><code>&lt;plugin&gt;
+  &lt;groupId&gt;io.github.dboeckli&lt;/groupId&gt;
+  &lt;artifactId&gt;merge-yaml-maven-plugin&lt;/artifactId&gt;
+  &lt;version&gt;1.0.0&lt;/version&gt;
+  &lt;executions&gt;
+    &lt;execution&gt;
+      &lt;id&gt;merge-values-yaml-files&lt;/id&gt;
+      &lt;phase&gt;process-resources&lt;/phase&gt;
+      &lt;goals&gt;
+        &lt;goal&gt;mergeYaml&lt;/goal&gt;
+      &lt;/goals&gt;
+      &lt;configuration&gt;
+        &lt;files&gt;
+          &lt;file&gt;${project.build.directory}/helm-charts/values.yaml&lt;/file&gt;
+          &lt;file&gt;${project.build.directory}/helm-charts/dependencies-values.yaml&lt;/file&gt;
+        &lt;/files&gt;
+        &lt;finalYaml&gt;${project.build.directory}/helm-charts/values.yaml&lt;/finalYaml&gt;
+        &lt;flowStyle&gt;BLOCK&lt;/flowStyle&gt;
+        &lt;varSubstitution&gt;MUSTACHE&lt;/varSubstitution&gt;
+      &lt;/configuration&gt;
+    &lt;/execution&gt;
+  &lt;/executions&gt;
+&lt;/plugin&gt;</code></pre>
+  <p>The configuration is drop-in compatible with <code>cd.connect.maven:merge-yaml-plugin</code>.</p>
+
+  <h2>Parameters</h2>
+  <table>
+    <thead>
+      <tr><th>Parameter</th><th>Default</th><th>Description</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>files</code></td><td>required</td><td>YAML files to merge, in order</td></tr>
+      <tr><td><code>finalYaml</code></td><td>required</td><td>Output file</td></tr>
+      <tr><td><code>flowStyle</code></td><td><code>AUTO</code></td><td>SnakeYAML flow style: <code>AUTO</code>, <code>BLOCK</code> or <code>FLOW</code></td></tr>
+      <tr><td><code>varSubstitution</code></td><td><code>MUSTACHE</code></td><td><code>MUSTACHE</code> substitutes variables into each file before parsing; <code>NONE</code> disables substitution</td></tr>
+      <tr><td><code>varSubstitutionScope</code></td><td><code>ENV</code></td><td><code>ENV</code> uses environment variables; <code>ALL</code> also exposes JVM system properties and Maven project properties (<code>project.*</code>, POM <code>&lt;properties&gt;</code>); precedence: project &gt; system &gt; environment</td></tr>
+      <tr><td><code>escapeHtml</code></td><td><code>true</code></td><td>For <code>MUSTACHE</code>: <code>false</code> disables HTML escaping of <code>{{VAR}}</code> values</td></tr>
+      <tr><td><code>skip</code></td><td><code>false</code></td><td>Skips the merge execution completely (useful via <code>-Dmerge-yaml.skip=true</code>)</td></tr>
+      <tr><td><code>indentSize</code></td><td><code>0</code></td><td>Indentation applied to <code>DumperOptions</code> when &gt; 0; <code>0</code> keeps SnakeYAML default</td></tr>
+      <tr><td><code>lineLength</code></td><td><code>0</code></td><td>Line width applied to <code>DumperOptions</code> when &gt; 0; <code>0</code> keeps SnakeYAML default</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Merge semantics</h2>
+  <ul>
+    <li>Maps are merged recursively.</li>
+    <li>Lists are appended.</li>
+    <li>Scalar values from later files override earlier values.</li>
+    <li>Lists cannot be merged with non-lists, and a map cannot be merged into a scalar
+      (the build fails with an <code>IllegalArgumentException</code>).</li>
+    <li>Files are read and written as UTF-8.</li>
+    <li>YAML inputs are loaded with SnakeYAML <code>SafeConstructor</code>; custom/global tags are rejected.</li>
+  </ul>
+
+  <h2>Origin &amp; license</h2>
+  <p>Fork of the original plugin and licensed under Apache-2.0. Original project:
+    <a href="https://github.com/featurehub-io/java-cloud-utils/tree/master/maven-plugins/merge-yaml-plugin">cd.connect.maven:merge-yaml-plugin</a>
+    (Connect / Richard Vowles). Upstream of the merge logic:
+    <a href="https://github.com/cobbzilla/merge-yml">cobbzilla/merge-yml</a> (Jonathan Cobb, Apache-2.0).
+    See the <a href="https://github.com/dboeckli/merge-yaml-maven-plugin/blob/main/LICENSE">LICENSE</a> and
+    <a href="https://github.com/dboeckli/merge-yaml-maven-plugin/blob/main/NOTICE">NOTICE</a> for details.</p>
+</main>
+<footer>
+  Project page for
+  <a href="https://github.com/dboeckli/merge-yaml-maven-plugin">merge-yaml-maven-plugin</a> ·
+  <a href="https://dboeckli.github.io/">all projects</a>
+</footer>
+</body>
+</html>
