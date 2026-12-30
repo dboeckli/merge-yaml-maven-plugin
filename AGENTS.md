@@ -4,19 +4,20 @@
 Single-module Maven plugin (`packaging: maven-plugin`, Java 17 release). Goal prefix `merge-yaml`, single goal `mergeYaml` in `MergeYamlMojo`; merge logic lives in package-private `YamlMerger` (`src/main/java/io/github/dboeckli/maven/`). Drop-in replacement for `cd.connect.maven:merge-yaml-plugin`.
 
 ## Commands
-- Full build: `./mvnw verify` (runs format checks in `validate`, JUnit 5 unit tests, then `maven-invoker-plugin` ITs, plus JaCoCo report to `target/site/jacoco/jacoco.xml`).
+- Full build: `./mvnw verify` (runs format checks in `validate`, JUnit 6 unit tests, then `maven-invoker-plugin` ITs, plus JaCoCo report to `target/site/jacoco/jacoco.xml`).
 - Formatting is enforced in `validate`: `spring-javaformat-maven-plugin` (`validate` goal, Java via `.springjavaformatconfig` with spaces) and `spotless-maven-plugin` (`check` goal: pom sortPom, markdown flexmark excluding `AGENTS.md`/`CLAUDE.md`, JSON prettier, application YAML prettier, shell shfmt 3.15.0). Fix with `./mvnw spring-javaformat:apply spotless:apply`; check only with `./mvnw validate`.
 - Single unit test: `./mvnw test -Dtest=YamlMergerTest#mergesMapsRecursivelyAndOverridesScalars`.
 - Single IT: `./mvnw verify -Dinvoker.test=<it-dir-name>` (e.g. `two-files-flow`). ITs install the plugin into `target/local-repo` and run projects under `src/it/` using `src/it/settings.xml`.
 - Local builds don't need `.github/workflows/maven-settings.xml`; CI passes it via `MAVEN_ARGS` and builds with Java 25.
 
 ## Testing
-- Unit tests (`src/test/java/io/github/dboeckli/maven/YamlMergerTest.java`) call `YamlMerger.merge` directly.
-- ITs are directories under `src/it/` with `pom.xml`, `invoker.properties`, `expected.yaml`, and `verify.groovy` comparing generated YAML byte-for-byte to `expected.yaml`.
+- Unit tests live in `src/test/java/io/github/dboeckli/maven/`: `YamlMergerTest` calls `YamlMerger.merge` directly; `MergeYamlMojoTest` executes the Mojo against temp files.
+- ITs are directories under `src/it/` with `pom.xml`, `invoker.properties`, inputs under `src/main/yaml/`, and `verify.groovy`. Success ITs compare generated YAML to `expected.yaml` after normalizing CRLF/LF; failure ITs set `invoker.buildResult=failure` and assert the error in `build.log`.
+- Invoker reports land in `target/invoker-reports/`; CI converts them to JUnit XML via `.github/workflows/scripts/invoker_to_junit.py` and uploads native reports/build logs as the `maven-invoker-reports` artifact.
 - IT plugin coordinates are templated (`@project.groupId@`, etc.); existing ITs bind `generate-resources` despite the Mojo's default phase `INITIALIZE`.
 
 ## Implementation notes
-- `varSubstitution` (`MUSTACHE` default, `NONE`) is a `String` parsed via `VarSubstitution.valueOf(...)`; MUSTACHE substitutes `System.getenv()` into each file **before** YAML parsing.
+- `varSubstitution` (`MUSTACHE` default, `NONE`) is a `String` parsed via `VarSubstitution.valueOf(...)`; MUSTACHE substitutes `System.getenv()` into each file **before** YAML parsing via JMUSTACHE (`escapeHTML(true)`, missing variables become empty).
 - `flowStyle` is `DumperOptions.FlowStyle` (`AUTO`/`BLOCK`/`FLOW`), applied to both `Yaml` load and dump options.
 - `indentSize` and `lineLength` are accepted parameters but intentionally ignored (compatibility).
 - Merge semantics: recursive map merge, list append, later scalar overrides earlier; list/non-list or map/scalar conflicts throw `IllegalArgumentException`. `null` values are kept.

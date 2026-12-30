@@ -14,6 +14,7 @@ This project is a fork of the original plugin and is licensed under
 Apache-2.0:
 
 - **Original project:** [`cd.connect.maven:merge-yaml-plugin`](https://github.com/featurehub-io/java-cloud-utils/tree/master/maven-plugins/merge-yaml-plugin)
+  — <https://github.com/featurehub-io/java-cloud-utils/tree/master/maven-plugins/merge-yaml-plugin>
   (Connect / Richard Vowles; `1.5-SNAPSHOT` was never released, last Maven Central
   release was `1.4` from 2022-02-18).
 - **Upstream of the merge logic:** [`cobbzilla/merge-yml`](https://github.com/cobbzilla/merge-yml)
@@ -103,7 +104,7 @@ The build runs:
 - `maven-invoker-plugin` integration tests under `src/it` (`two-files`,
   `two-files-flow`, `two-files-varsubstitution-none`, `merge-semantics`,
   `flow-style-block`, `mustache-substitution`, `errors-list-vs-non-list`,
-  `errors-map-into-scalar`).
+  `errors-map-into-scalar`); Invoker reports are written to `target/invoker-reports`.
 
 ## CI
 
@@ -113,7 +114,9 @@ GitHub Actions workflow [`maven-build.yml`](.github/workflows/maven-build.yml):
 - Push to `main`/`master`/`feature/**`/`release/**` and scheduled runs:
   `./mvnw deploy` as a branch-versioned snapshot to GitHub Packages.
 - Uses the committed Maven settings (Maven Central mirror + GitHub Packages server).
-- Publishes the Surefire/Failsafe JUnit reports to the pull request checks.
+- Publishes Surefire and Maven Invoker IT reports (converted to JUnit XML) to the pull
+  request checks and uploads native Invoker reports/build logs as the
+  `maven-invoker-reports` artifact.
 - Runs SonarCloud analysis on non-PR builds (JaCoCo coverage report):
   [dboeckli_merge-yaml-maven-plugin](https://sonarcloud.io/project/overview?id=dboeckli_merge-yaml-maven-plugin).
 
