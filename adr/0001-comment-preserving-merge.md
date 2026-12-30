@@ -12,7 +12,7 @@ The default merge path must stay byte-compatible, and the existing merge options
 
 ## Decision
 
-Use **SnakeYAML Engine 2.10** (`org.snakeyaml:snakeyaml-engine`) with a node-based merge when `preserveComments=true`:
+Use **SnakeYAML Engine 3.2** (`org.snakeyaml:snakeyaml-engine`) with a node-based merge when `preserveComments=true`:
 
 - Parse each input file into SnakeYAML Engine `Node` trees with `LoadSettings.builder().setParseComments(true)`.
 - Merge `MappingNode`, `SequenceNode` and `ScalarNode` trees directly, applying the existing merge semantics and options.
@@ -35,7 +35,7 @@ A throwaway prototype against SnakeYAML Engine 2.10 verified the approach:
 
 ## Consequences
 
-- **YAML version/schema difference:** SnakeYAML Engine 2.10 implements YAML 1.2 and ships Core/JSON/Failsafe schemas only (no YAML 1.1 schema). Plain scalars such as `yes`/`no`/`on`/`off` or timestamps like `2024-01-01` can resolve differently than the default classic SnakeYAML path. This trade-off only applies with `preserveComments=true` and must be documented.
+- **YAML version/schema difference:** SnakeYAML Engine 3.2 implements YAML 1.2 and ships Core/JSON/Failsafe schemas only (no YAML 1.1 schema). Plain scalars such as `yes`/`no`/`on`/`off` or timestamps like `2024-01-01` can resolve differently than the default classic SnakeYAML path. This trade-off only applies with `preserveComments=true` and must be documented.
 - **Layout differences:** Output formatting, blank lines and quoting may differ slightly from the default path when comments are enabled.
 - **Merge logic duplication:** The node-based path must reimplement recursive map merge, list strategies, null handling, key prefix filtering, type conflict errors and Mustache pre-substitution with parity tests against existing options.
 - **Out of scope for comment preservation:** anchors/aliases (expanded or not preserved), comments in flow collections, exact blank-line/formatting preservation, complex non-scalar keys.
