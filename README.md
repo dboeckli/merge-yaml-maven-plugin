@@ -4,7 +4,7 @@
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.dboeckli/merge-yaml-maven-plugin)](https://central.sonatype.com/artifact/io.github.dboeckli/merge-yaml-maven-plugin)
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=dboeckli_merge-yaml-maven-plugin&metric=alert_status)](https://sonarcloud.io/project/overview?id=dboeckli_merge-yaml-maven-plugin)
 
-**Docs:** <https://dboeckli.github.io/merge-yaml-maven-plugin/> · **Plugin Docs:** <https://dboeckli.github.io/merge-yaml-maven-plugin/plugin-info.html> · **Renovate:** <https://github.com/dboeckli/merge-yaml-maven-plugin/issues/4>
+**Docs:** <https://dboeckli.github.io/merge-yaml-maven-plugin/> · **Plugin Docs:** <https://dboeckli.github.io/merge-yaml-maven-plugin/latest/plugin-info.html> · **Renovate:** <https://github.com/dboeckli/merge-yaml-maven-plugin/issues/4>
 
 Maintained, standalone replacement for the unmaintained Maven plugin
 `cd.connect.maven:merge-yaml-plugin` (`1.4`). Merges multiple YAML files into a
@@ -167,6 +167,8 @@ Release steps:
 4. After a successful publish it creates a GitHub Release for the release tag with
    auto-generated release notes (categories/exclusions configured in
    [`.github/release.yml`](.github/release.yml)).
+5. The Pages workflow publishes versioned plugin docs under `/merge-yaml-maven-plugin/<version>/`
+   and updates `/latest/` plus `versions.json` (stored in the `gh-pages` branch).
 
 ## License
 
