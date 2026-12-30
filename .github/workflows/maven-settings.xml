@@ -8,6 +8,11 @@
       <username>${env.GITHUB_ACTOR}</username>
       <password>${env.GITHUB_TOKEN}</password>
     </server>
+    <server>
+      <id>central</id>
+      <username>${env.MAVEN_SONATYPE_USER}</username>
+      <password>${env.MAVEN_SONATYPE_TOKEN}</password>
+    </server>
   </servers>
   <mirrors>
     <mirror>

@@ -97,14 +97,17 @@ jobs:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: 'liberica'
           cache: 'maven'
-          server-id: github # Value of the distributionManagement/repository/id field of the pom.xml.
-          settings-path: ${{ github.workspace }} # location for the settings.xml file  
 
-      - name: View settings.xml
-        run: | 
-          echo "### show settings.xml ###"
-          cat ./settings.xml
-      
+      - name: Import GPG key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+        run: |
+          if [ -z "${GPG_PRIVATE_KEY}" ]; then
+            echo "::error::Required secret MAVEN_GPG_PRIVATE_KEY is not set"
+            exit 1
+          fi
+          printf '%s' "${GPG_PRIVATE_KEY}" | gpg --batch --import
+
       - name: Setup git user
         env:
           CI_USER_EMAIL: ${{ vars.CI_USER_EMAIL }}
@@ -126,13 +129,16 @@ jobs:
           GITHUB_ACTOR: ${{ github.actor }}
           # requires admin gitHub token which can do merge on master
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          MAVEN_SONATYPE_USER: ${{ vars.MAVEN_SONATYPE_USER }}
+          MAVEN_SONATYPE_TOKEN: ${{ secrets.MAVEN_SONATYPE_TOKEN }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
         run: |
           # Check if required parameters are set
-          required_params=("GITHUB_ACTOR" "GITHUB_TOKEN")
+          required_params=("GITHUB_ACTOR" "GITHUB_TOKEN" "MAVEN_SONATYPE_USER" "MAVEN_SONATYPE_TOKEN" "MAVEN_GPG_PASSPHRASE")
           for param in "${required_params[@]}"; do
           if [ -z "${!param}" ]; then
             echo "::error::Required parameter $param is not set"
             exit 1
           fi
           done
-          ./mvnw -B release:prepare release:perform
+          ./mvnw -B -Pcentral release:prepare release:perform
