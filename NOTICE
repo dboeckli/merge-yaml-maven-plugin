@@ -1,0 +1,18 @@
+merge-yaml-maven-plugin
+Copyright 2026 dboeckli
+
+This product includes software derived from:
+
+- merge-yaml-plugin (cd.connect.maven:merge-yaml-plugin)
+  Copyright Connect / Richard Vowles
+  Licensed under the Apache License, Version 2.0
+  https://github.com/featurehub-io/java-cloud-utils/tree/master/maven-plugins/merge-yaml-plugin
+
+- merge-yml
+  Copyright 2013 Jonathan Cobb
+  Licensed under the Apache License, Version 2.0
+  https://github.com/cobbzilla/merge-yml
+
+Third-party dependencies are listed in the generated dependency reports; the
+runtime dependencies are Apache-2.0 licensed (Apache Maven Plugin API,
+Apache Commons IO, SnakeYAML, mustache.java).

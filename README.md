@@ -1,2 +1,118 @@
 # merge-yaml-maven-plugin
-Maven plugin to merge YAML files (drop-in replacement for the unmaintained cd.connect.maven:merge-yaml-plugin)
+
+[![Maven Build](https://github.com/dboeckli/merge-yaml-maven-plugin/actions/workflows/maven-build.yml/badge.svg?branch=main)](https://github.com/dboeckli/merge-yaml-maven-plugin/actions/workflows/maven-build.yml)
+
+Maintained, standalone replacement for the unmaintained Maven plugin
+`cd.connect.maven:merge-yaml-plugin` (`1.4`). Merges multiple YAML files into a
+single output file, with modernized dependencies and Maven 4 compatibility.
+
+## Origin
+
+This project is a fork of the original plugin and is licensed under
+Apache-2.0:
+
+- **Original project:** [`cd.connect.maven:merge-yaml-plugin`](https://github.com/featurehub-io/java-cloud-utils/tree/master/maven-plugins/merge-yaml-plugin)
+  (Connect / Richard Vowles; `1.5-SNAPSHOT` was never released, last Maven Central
+  release was `1.4` from 2022-02-18).
+- **Upstream of the merge logic:** [`cobbzilla/merge-yml`](https://github.com/cobbzilla/merge-yml)
+  (Jonathan Cobb, Apache-2.0).
+- **Motivation / consumer migration:** [dboeckli/opencode-sandbox-kit#328](https://github.com/dboeckli/opencode-sandbox-kit/issues/328).
+
+See [`NOTICE`](NOTICE) for attribution details.
+
+## Coordinates
+
+```xml
+<plugin>
+  <groupId>io.github.dboeckli</groupId>
+  <artifactId>merge-yaml-maven-plugin</artifactId>
+  <version>1.0.0-SNAPSHOT</version>
+</plugin>
+```
+
+- Goal prefix: `merge-yaml`
+- Goal: `mergeYaml`
+- Packaging: `maven-plugin`
+- Requires: JDK 17+ (CI builds with JDK 25), Maven 3.10+ or Maven 4
+
+Snapshots are published to GitHub Packages:
+`https://maven.pkg.github.com/dboeckli/merge-yaml-maven-plugin`.
+
+## Usage
+
+```xml
+<plugin>
+  <groupId>io.github.dboeckli</groupId>
+  <artifactId>merge-yaml-maven-plugin</artifactId>
+  <version>1.0.0-SNAPSHOT</version>
+  <executions>
+    <execution>
+      <id>merge-values-yaml-files</id>
+      <phase>process-resources</phase>
+      <goals>
+        <goal>mergeYaml</goal>
+      </goals>
+      <configuration>
+        <files>
+          <file>${project.build.directory}/helm-charts/values.yaml</file>
+          <file>${project.build.directory}/helm-charts/dependencies-values.yaml</file>
+        </files>
+        <finalYaml>${project.build.directory}/helm-charts/values.yaml</finalYaml>
+        <flowStyle>BLOCK</flowStyle>
+        <varSubstitution>MUSTACHE</varSubstitution>
+      </configuration>
+    </execution>
+  </executions>
+</plugin>
+```
+
+The configuration is drop-in compatible with `cd.connect.maven:merge-yaml-plugin`.
+
+### Parameters
+
+|     Parameter     |  Default   |                                                     Description                                                     |
+|-------------------|------------|---------------------------------------------------------------------------------------------------------------------|
+| `files`           | required   | YAML files to merge, in order                                                                                       |
+| `finalYaml`       | required   | Output file                                                                                                         |
+| `flowStyle`       | `AUTO`     | SnakeYAML flow style: `AUTO`, `BLOCK` or `FLOW`                                                                     |
+| `varSubstitution` | `MUSTACHE` | `MUSTACHE` substitutes environment variables (Mustache) into each file before parsing; `NONE` disables substitution |
+| `indentSize`      | ignored    | Accepted for configuration compatibility; not applied (same as original)                                            |
+| `lineLength`      | ignored    | Accepted for configuration compatibility; not applied (same as original)                                            |
+
+### Merge semantics
+
+- Maps are merged recursively.
+- Lists are appended.
+- Scalar values from later files override earlier values.
+- Lists cannot be merged with non-lists, and a map cannot be merged into a scalar
+  (the build fails with an `IllegalArgumentException`).
+- Files are read and written as UTF-8.
+
+## Build
+
+```sh
+./mvnw verify
+```
+
+The build runs:
+
+- JUnit 5 unit tests (`YamlMergerTest`) via Maven Surefire, producing JUnit XML
+  reports in `target/surefire-reports`.
+- `maven-invoker-plugin` integration tests under `src/it` (`two-files`,
+  `two-files-flow`, `two-files-varsubstitution-none`).
+
+## CI
+
+GitHub Actions workflow [`maven-build.yml`](.github/workflows/maven-build.yml):
+
+- Pull requests: `./mvnw verify` (no deploy).
+- Push to `main`/`master`/`feature/**`/`release/**` and scheduled runs:
+  `./mvnw deploy` as a branch-versioned snapshot to GitHub Packages.
+- Uses the committed Maven settings (Maven Central mirror + GitHub Packages server).
+- Publishes the Surefire/Failsafe JUnit reports to the pull request checks.
+- Runs SonarCloud analysis on non-PR builds (JaCoCo coverage report):
+  [dboeckli_merge-yaml-maven-plugin](https://sonarcloud.io/project/overview?id=dboeckli_merge-yaml-maven-plugin).
+
+## License
+
+Apache License 2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
