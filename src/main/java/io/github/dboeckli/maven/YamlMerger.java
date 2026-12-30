@@ -71,23 +71,27 @@ final class YamlMerger {
 
         Map<String, Object> mergedResult = new LinkedHashMap<String, Object>();
         for (File file : files) {
-            try (InputStream in = new FileInputStream(file)) {
-                final String entireFile = IOUtils.toString(in, StandardCharsets.UTF_8);
+            String substitutedFile = readAndSubstitute(file, scope, varSubstitution, escapeHtml);
 
-                String substitutedFile = entireFile;
-                if (VarSubstitution.valueOf(varSubstitution) == VarSubstitution.MUSTACHE) {
-                    Mustache.Compiler compiler = escapeHtml ? MUSTACHE_COMPILER : MUSTACHE_COMPILER_UNESCAPED;
-                    substitutedFile = compiler.compile(entireFile).execute(scope);
-                }
+            @SuppressWarnings("unchecked")
+            final Map<String, Object> yamlContents = (Map<String, Object>) yaml.load(substitutedFile);
 
-                @SuppressWarnings("unchecked")
-                final Map<String, Object> yamlContents = (Map<String, Object>) yaml.load(substitutedFile);
-
-                mergeInternal(mergedResult, filterIgnoredKeys(yamlContents, options.keyIgnorePrefix()), options);
-            }
+            mergeInternal(mergedResult, filterIgnoredKeys(yamlContents, options.keyIgnorePrefix()), options);
         }
 
         return mergedResult;
+    }
+
+    static String readAndSubstitute(File file, Map<String, Object> scope, String varSubstitution, boolean escapeHtml)
+            throws IOException {
+        try (InputStream in = new FileInputStream(file)) {
+            final String entireFile = IOUtils.toString(in, StandardCharsets.UTF_8);
+            if (VarSubstitution.valueOf(varSubstitution) == VarSubstitution.MUSTACHE) {
+                Mustache.Compiler compiler = escapeHtml ? MUSTACHE_COMPILER : MUSTACHE_COMPILER_UNESCAPED;
+                return compiler.compile(entireFile).execute(scope);
+            }
+            return entireFile;
+        }
     }
 
     @SuppressWarnings("unchecked")
@@ -133,11 +137,11 @@ final class YamlMerger {
     private static void mergeEntry(Map<String, Object> mergedResult, String key, Object yamlValue,
             MergeOptions options) {
         if (yamlValue == null) {
-            switch (options.nullHandling()) {
-                case KEEP -> mergedResult.put(key, null);
-                case SKIP -> {
-                }
-                case REMOVE -> mergedResult.remove(key);
+            if (options.nullHandling() == MergeOptions.NullHandling.KEEP) {
+                mergedResult.put(key, null);
+            }
+            else if (options.nullHandling() == MergeOptions.NullHandling.REMOVE) {
+                mergedResult.remove(key);
             }
             return;
         }
@@ -227,15 +231,20 @@ final class YamlMerger {
         }
 
         List<Object> originalList = (List<Object>) mergedResult.get(key);
-        switch (options.listMergeStrategy()) {
-            case APPEND -> originalList.addAll(yamlValue);
-            case PREPEND -> originalList.addAll(0, yamlValue);
-            case REPLACE -> {
-                List<Object> replacement = new ArrayList<Object>();
-                replacement.addAll(yamlValue);
-                mergedResult.put(key, replacement);
-            }
-            case UNIQUE -> uniqueList(originalList, yamlValue);
+        MergeOptions.ListMergeStrategy strategy = options.listMergeStrategy();
+        if (strategy == MergeOptions.ListMergeStrategy.APPEND) {
+            originalList.addAll(yamlValue);
+        }
+        else if (strategy == MergeOptions.ListMergeStrategy.PREPEND) {
+            originalList.addAll(0, yamlValue);
+        }
+        else if (strategy == MergeOptions.ListMergeStrategy.REPLACE) {
+            List<Object> replacement = new ArrayList<Object>();
+            replacement.addAll(yamlValue);
+            mergedResult.put(key, replacement);
+        }
+        else {
+            uniqueList(originalList, yamlValue);
         }
     }
 

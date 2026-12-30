@@ -74,6 +74,9 @@ public class MergeYamlMojo extends AbstractMojo {
     @Parameter(name = "keyIgnorePrefix", property = "merge-yaml.keyIgnorePrefix")
     String keyIgnorePrefix;
 
+    @Parameter(name = "preserveComments", property = "merge-yaml.preserveComments", defaultValue = "false")
+    boolean preserveComments;
+
     @Parameter(name = "flowStyle", property = "merge-yaml.flowStyle", defaultValue = "AUTO")
     DumperOptions.FlowStyle flowStyle;
 
@@ -132,18 +135,24 @@ public class MergeYamlMojo extends AbstractMojo {
                 }
             }
 
-            Map<String, Object> merged = YamlMerger.merge(resolvedFiles, scope, varSubstitution, flowStyle, escapeHtml,
-                    options);
-
-            DumperOptions opts = new DumperOptions();
-            opts.setDefaultFlowStyle(flowStyle);
-            if (indentSize > 0) {
-                opts.setIndent(indentSize);
+            String output;
+            if (options.preserveComments()) {
+                output = CommentPreservingYamlMerger.merge(resolvedFiles, scope, varSubstitution, flowStyle, escapeHtml,
+                        options, indentSize, lineLength);
             }
-            if (lineLength > 0) {
-                opts.setWidth(lineLength);
+            else {
+                Map<String, Object> merged = YamlMerger.merge(resolvedFiles, scope, varSubstitution, flowStyle,
+                        escapeHtml, options);
+                DumperOptions opts = new DumperOptions();
+                opts.setDefaultFlowStyle(flowStyle);
+                if (indentSize > 0) {
+                    opts.setIndent(indentSize);
+                }
+                if (lineLength > 0) {
+                    opts.setWidth(lineLength);
+                }
+                output = new Yaml(opts).dump(merged);
             }
-            String output = new Yaml(opts).dump(merged);
 
             File outputFile = resolveOutputFile(effectiveBaseDir);
             if (check) {
@@ -176,7 +185,7 @@ public class MergeYamlMojo extends AbstractMojo {
             throw new MojoFailureException(
                     "Unsupported nullHandling: " + nullHandling + " (expected KEEP, SKIP or REMOVE)");
         }
-        return new MergeOptions(strategy, nullMode, keyIgnorePrefix);
+        return new MergeOptions(strategy, nullMode, keyIgnorePrefix, preserveComments);
     }
 
     private void checkOutput(File outputFile, String output) throws MojoFailureException, IOException {

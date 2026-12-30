@@ -284,7 +284,73 @@ class MergeYamlMojoTest {
     }
 
     @Test
+    void resolvesAbsoluteGlobPatterns() throws Exception {
+        Path yamlDir = tempDir.resolve("yaml");
+        Files.createDirectories(yamlDir);
+        Files.writeString(yamlDir.resolve("b.yaml"), "b: 1\n");
+        Files.writeString(yamlDir.resolve("a.yaml"), "a: 1\n");
+        Path output = tempDir.resolve("out.yaml");
+
+        MergeYamlMojo mojo = baseMojo(output, output);
+        mojo.baseDir = tempDir.toFile();
+        mojo.files = List.of(yamlDir.resolve("*.yaml").toString());
+
+        mojo.execute();
+
+        Map<String, Object> parsed = new Yaml().load(Files.readString(output));
+        assertEquals(List.of("a", "b"), List.copyOf(parsed.keySet()));
+    }
+
+    @Test
+    void failsOnMissingLiteralFileWhenIgnoreMissingFilesIsDisabled() throws Exception {
+        MergeYamlMojo mojo = new MergeYamlMojo();
+        mojo.baseDir = tempDir.toFile();
+        mojo.finalYaml = tempDir.resolve("out.yaml").toString();
+        mojo.files = List.of("missing.yaml");
+        mojo.flowStyle = DumperOptions.FlowStyle.BLOCK;
+        mojo.varSubstitution = "NONE";
+
+        MojoFailureException error = assertThrows(MojoFailureException.class, mojo::execute);
+
+        assertEquals("Unable to merge yaml", error.getMessage());
+        assertFalse(Files.exists(tempDir.resolve("out.yaml")));
+    }
+
+    @Test
+    void usesCurrentDirectoryWhenProjectHasNoBasedir() throws Exception {
+        Path input = tempDir.resolve("input.yaml");
+        Files.writeString(input, "foo: bar\n");
+        Path output = tempDir.resolve("out.yaml");
+
+        MergeYamlMojo mojo = baseMojo(input, output);
+        mojo.project = new MavenProject();
+
+        mojo.execute();
+
+        Map<String, Object> parsed = new Yaml().load(Files.readString(output));
+        assertEquals("bar", parsed.get("foo"));
+    }
+
+    @Test
+    void logsResolvedFilesWhenEnabled() throws Exception {
+        Path input = tempDir.resolve("input.yaml");
+        Files.writeString(input, "foo: bar\n");
+        Path output = tempDir.resolve("out.yaml");
+
+        MergeYamlMojo mojo = baseMojo(input, output);
+        mojo.logFiles = true;
+
+        mojo.execute();
+
+        assertEquals("foo: bar\n", Files.readString(output));
+    }
+
+    @Test
     void failsOnNonMatchingGlobAndEmptyDirectory() throws Exception {
+        Path yamlDir = tempDir.resolve("yaml");
+        Files.createDirectories(yamlDir);
+        Files.writeString(yamlDir.resolve("a.yaml"), "a: 1\n");
+
         MergeYamlMojo globMojo = new MergeYamlMojo();
         globMojo.baseDir = tempDir.toFile();
         globMojo.finalYaml = tempDir.resolve("out.yaml").toString();
@@ -292,6 +358,15 @@ class MergeYamlMojoTest {
         globMojo.varSubstitution = "NONE";
         IllegalArgumentException globError = assertThrows(IllegalArgumentException.class, globMojo::execute);
         assertEquals("No files matched pattern: yaml/*.missing", globError.getMessage());
+
+        MergeYamlMojo missingDirMojo = new MergeYamlMojo();
+        missingDirMojo.baseDir = tempDir.toFile();
+        missingDirMojo.finalYaml = tempDir.resolve("out.yaml").toString();
+        missingDirMojo.files = List.of("missing/*.yaml");
+        missingDirMojo.varSubstitution = "NONE";
+        IllegalArgumentException missingDirError = assertThrows(IllegalArgumentException.class,
+                missingDirMojo::execute);
+        assertEquals("No files matched pattern: missing/*.yaml", missingDirError.getMessage());
 
         Path emptyDir = tempDir.resolve("empty");
         Files.createDirectories(emptyDir);
@@ -345,7 +420,7 @@ class MergeYamlMojoTest {
         MergeYamlMojo mojo = baseMojo(input, output);
         mojo.baseDir = tempDir.toFile();
         mojo.ignoreMissingFiles = true;
-        mojo.files = List.of("missing.yaml", "missing/*.yaml", "empty", "input.yaml");
+        mojo.files = List.of("missing.yaml", "*.missing", "missing/*.yaml", "empty", "input.yaml");
 
         mojo.execute();
 
@@ -354,7 +429,7 @@ class MergeYamlMojoTest {
     }
 
     @Test
-    void failsWhenIgnoreMissingFilesLeavesNoFiles() throws Exception {
+    void failsWhenIgnoreMissingFilesLeavesNoFiles() {
         MergeYamlMojo mojo = new MergeYamlMojo();
         mojo.baseDir = tempDir.toFile();
         mojo.finalYaml = tempDir.resolve("out.yaml").toString();
@@ -383,6 +458,28 @@ class MergeYamlMojoTest {
         nullMojo.nullHandling = "BOGUS";
         MojoFailureException nullError = assertThrows(MojoFailureException.class, nullMojo::execute);
         assertTrue(nullError.getMessage().contains("Unsupported nullHandling: BOGUS"));
+    }
+
+    @Test
+    void preservesCommentsWhenEnabledAndDropsByDefault() throws Exception {
+        Path first = tempDir.resolve("first.yaml");
+        Files.writeString(first, "# Header\nservice:\n  # Name docs\n  name: demo # inline name\n");
+
+        Path outputComments = tempDir.resolve("with-comments.yaml");
+        MergeYamlMojo withComments = baseMojo(first, outputComments);
+        withComments.preserveComments = true;
+        withComments.execute();
+        String preserved = Files.readString(outputComments);
+        assertTrue(preserved.contains("# Header"));
+        assertTrue(preserved.contains("# Name docs"));
+        assertTrue(preserved.contains("name: demo # inline name"));
+
+        Path outputDefault = tempDir.resolve("without-comments.yaml");
+        MergeYamlMojo withoutComments = baseMojo(first, outputDefault);
+        withoutComments.execute();
+        String defaultOutput = Files.readString(outputDefault);
+        assertFalse(defaultOutput.contains("# Header"));
+        assertFalse(defaultOutput.contains("# Name docs"));
     }
 
     @Test

@@ -377,10 +377,10 @@ class YamlMergerTest {
         File first = yaml("first.yaml", "items: scalar\n");
         File second = yaml("second.yaml", "items:\n  - a\n");
 
+        MergeOptions options = new MergeOptions(MergeOptions.ListMergeStrategy.REPLACE, MergeOptions.NullHandling.KEEP,
+                "");
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
-                () -> merge(
-                        new MergeOptions(MergeOptions.ListMergeStrategy.REPLACE, MergeOptions.NullHandling.KEEP, ""),
-                        first, second));
+                () -> merge(options, first, second));
         assertEquals("Cannot merge a list with a non-list: items", error.getMessage());
     }
 

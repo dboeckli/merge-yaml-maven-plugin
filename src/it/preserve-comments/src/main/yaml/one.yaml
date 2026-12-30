@@ -1,0 +1,10 @@
+# Application values
+service:
+  # Base documentation
+  name: demo # inline name
+  replicaCount: 1
+items:
+  # first item
+  - one # inline one
+  - two
+# EOF

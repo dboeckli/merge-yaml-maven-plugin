@@ -93,6 +93,7 @@ The configuration is drop-in compatible with `cd.connect.maven:merge-yaml-plugin
 | `listMergeStrategy`    | `APPEND`             | List merge behavior: `APPEND`, `REPLACE`, `PREPEND` or `UNIQUE`                                                                                                                       |
 | `nullHandling`         | `KEEP`               | Null handling for mapping values: `KEEP`, `SKIP` or `REMOVE`                                                                                                                          |
 | `keyIgnorePrefix`      | empty (disabled)     | Case-sensitive key prefix whose matching keys are ignored at all map levels before merging                                                                                            |
+| `preserveComments`     | `false`              | Opt-in comment-preserving merge via SnakeYAML Engine node trees (YAML 1.2 Core schema; layout may differ)                                                                             |
 | `flowStyle`            | `AUTO`               | SnakeYAML flow style: `AUTO`, `BLOCK` or `FLOW`                                                                                                                                       |
 | `varSubstitution`      | `MUSTACHE`           | `MUSTACHE` substitutes variables into each file before parsing; `NONE` disables substitution                                                                                          |
 | `varSubstitutionScope` | `ENV`                | `ENV` uses environment variables; `ALL` also exposes JVM system properties and Maven project properties (`project.*`, POM `<properties>`); precedence: project > system > environment |
@@ -157,6 +158,27 @@ With `check=true` the computed YAML is compared byte-for-byte (UTF-8) against
 - YAML inputs are loaded with SnakeYAML `SafeConstructor`; custom/global tags
   (e.g. `!!java.net.URL`) are rejected and fail the build.
 
+### Preserving comments
+
+With `preserveComments=true`, inputs are parsed and merged as SnakeYAML Engine
+node trees instead of Java collections, so YAML comments survive the merge:
+
+- Documented comment slots (block/head, inline, end) are merged independently:
+  a later non-empty comment overrides the earlier one; an absent comment keeps
+  the earlier comment (base documentation from the first file survives overlays).
+- New keys/values keep their comments; keys removed by `nullHandling=REMOVE` or
+  `keyIgnorePrefix` lose their comments; `SKIP` ignores null entries and comments.
+- List strategies keep comments attached to elements: `APPEND`/`PREPEND` keep
+  both sides, `REPLACE` takes the later list including comments, `UNIQUE` keeps
+  the first occurrence (and its comments) and drops duplicates.
+- This path uses YAML 1.2 `CoreSchema`; plain scalars such as `yes`/`no` or
+  timestamps may resolve differently than the default classic SnakeYAML path.
+  Output formatting/blank lines may also differ slightly.
+- Anchors/aliases, flow-collection comments, complex non-scalar keys and exact
+  whitespace/blank-line preservation are out of scope.
+- Default `preserveComments=false` keeps the classic path unchanged; see
+  [`docs/adr/0001-comment-preserving-merge.md`](docs/adr/0001-comment-preserving-merge.md).
+
 ## Build
 
 ```sh
@@ -173,8 +195,8 @@ The build runs:
   `errors-map-into-scalar`, `errors-unsafe-tag`, `config-options`, `globs`,
   `base-dir`, `check-mode`, `errors-check-mismatch`, `errors-no-match-glob`,
   `list-merge-strategy`, `null-handling`, `ignore-missing-files`,
-  `key-ignore-prefix`, `errors-invalid-merge-option`); Invoker reports are
-  written to `target/invoker-reports`.
+  `key-ignore-prefix`, `errors-invalid-merge-option`, `preserve-comments`);
+  Invoker reports are written to `target/invoker-reports`.
 - `./mvnw site` generates the Maven site including plugin documentation
   (`target/site/plugin-info.html`).
 

@@ -1,0 +1,13 @@
+# Application values
+service:
+  # Override docs
+  name: prod # inline name
+  replicaCount: 1
+  extra: true # inline extra
+items:
+- # first item
+  one # inline one
+- two
+- # second item
+  three
+# EOF
