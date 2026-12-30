@@ -108,6 +108,21 @@ class YamlMergerTest {
     }
 
     @Test
+    void escapesHtmlAndReplacesMissingVariablesWithMustache() throws Exception {
+        File file = yaml("template.yaml", """
+                special: "{{SPECIAL}}"
+                missing: "{{MISSING}}"
+                """);
+        Map<String, Object> scope = new HashMap<>();
+        scope.put("SPECIAL", "a&b<c>");
+
+        Map<String, Object> result = YamlMerger.merge(List.of(file), scope, "MUSTACHE", DumperOptions.FlowStyle.AUTO);
+
+        assertEquals("a&amp;b&lt;c&gt;", result.get("special"));
+        assertEquals("", result.get("missing"));
+    }
+
+    @Test
     void keepsMustachePlaceholdersWhenDisabled() throws Exception {
         File file = yaml("template.yaml", """
                 value: "{{MY_VAR}}"

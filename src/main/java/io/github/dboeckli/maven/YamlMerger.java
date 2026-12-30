@@ -19,7 +19,7 @@
  */
 package io.github.dboeckli.maven;
 
-import com.github.mustachejava.DefaultMustacheFactory;
+import com.samskivert.mustache.Mustache;
 import org.apache.commons.io.IOUtils;
 import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.Yaml;
@@ -28,8 +28,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.StringReader;
-import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,7 +35,7 @@ import java.util.Map;
 
 final class YamlMerger {
 
-    private static final DefaultMustacheFactory DEFAULT_MUSTACHE_FACTORY = new DefaultMustacheFactory();
+    private static final Mustache.Compiler MUSTACHE_COMPILER = Mustache.compiler().escapeHTML(true).defaultValue("");
 
     enum VarSubstitution {
 
@@ -61,11 +59,7 @@ final class YamlMerger {
 
                 String substitutedFile = entireFile;
                 if (VarSubstitution.valueOf(varSubstitution) == VarSubstitution.MUSTACHE) {
-                    final StringWriter writer = new StringWriter(entireFile.length() + 10);
-                    DEFAULT_MUSTACHE_FACTORY
-                        .compile(new StringReader(entireFile), "mergeyml_" + System.currentTimeMillis())
-                        .execute(writer, scope);
-                    substitutedFile = writer.toString();
+                    substitutedFile = MUSTACHE_COMPILER.compile(entireFile).execute(scope);
                 }
 
                 @SuppressWarnings("unchecked")

@@ -51,7 +51,7 @@
     <maven.plugin-tools.version>3.16.0</maven.plugin-tools.version>
     <snakeyaml.version>2.7</snakeyaml.version>
     <commons-io.version>2.22.0</commons-io.version>
-    <mustache.version>0.9.14</mustache.version>
+    <jmustache.version>1.17</jmustache.version>
     <junit.version>6.1.3</junit.version>
     <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
     <maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
@@ -90,15 +90,9 @@
       <version>${snakeyaml.version}</version>
     </dependency>
     <dependency>
-      <groupId>com.github.spullara.mustache.java</groupId>
-      <artifactId>compiler</artifactId>
-      <version>${mustache.version}</version>
-      <exclusions>
-        <exclusion>
-          <groupId>com.google.guava</groupId>
-          <artifactId>guava</artifactId>
-        </exclusion>
-      </exclusions>
+      <groupId>com.samskivert</groupId>
+      <artifactId>jmustache</artifactId>
+      <version>${jmustache.version}</version>
     </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
