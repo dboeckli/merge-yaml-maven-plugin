@@ -52,6 +52,12 @@ class CommentPreservingYamlMergerTest {
                 DumperOptions.FlowStyle.BLOCK, true, options, 0, 0);
     }
 
+    private String mergeWithFormatting(MergeOptions options, DumperOptions.FlowStyle flowStyle, int indentSize,
+            int lineLength, File... files) throws Exception {
+        return CommentPreservingYamlMerger.merge(java.util.List.of(files), new HashMap<>(), "NONE", flowStyle, true,
+                options, indentSize, lineLength);
+    }
+
     private MergeOptions options(MergeOptions.ListMergeStrategy strategy, MergeOptions.NullHandling nullHandling,
             String prefix) {
         return new MergeOptions(strategy, nullHandling, prefix, true);
@@ -273,6 +279,108 @@ class CommentPreservingYamlMergerTest {
     }
 
     @Test
+    void handlesEmptyDocumentsNonMappingRootsAndCollectionTags() throws Exception {
+        File empty = yaml("empty.yaml", "");
+        String output = merge(defaults(), empty);
+        assertFalse(output.isEmpty());
+
+        File listRoot = yaml("list-root.yaml", "- one\n");
+        IllegalArgumentException rootError = assertThrows(IllegalArgumentException.class,
+                () -> merge(defaults(), listRoot));
+        assertTrue(rootError.getMessage().startsWith("Expected YAML mapping at document root in file: "),
+                rootError.getMessage());
+
+        File taggedMap = yaml("tagged-map.yaml", "!custom {foo: bar}\n");
+        IllegalArgumentException mapTagError = assertThrows(IllegalArgumentException.class,
+                () -> merge(defaults(), taggedMap));
+        assertTrue(mapTagError.getMessage().startsWith("Unsupported YAML tag: !custom"), mapTagError.getMessage());
+
+        File taggedSequence = yaml("tagged-sequence.yaml", "foo: !custom [a]\n");
+        IllegalArgumentException sequenceTagError = assertThrows(IllegalArgumentException.class,
+                () -> merge(defaults(), taggedSequence));
+        assertTrue(sequenceTagError.getMessage().startsWith("Unsupported YAML tag: !custom"),
+                sequenceTagError.getMessage());
+    }
+
+    @Test
+    void replacesExistingNullValueWithKeepStrategy() throws Exception {
+        File first = yaml("null.yaml", "foo: null # null docs\n");
+        File second = yaml("value.yaml", "foo: bar\n");
+
+        String output = merge(options(MergeOptions.ListMergeStrategy.APPEND, MergeOptions.NullHandling.KEEP, ""), first,
+                second);
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> parsed = (Map<String, Object>) new Yaml().load(output);
+        assertEquals("bar", parsed.get("foo"));
+        assertTrue(output.contains("# null docs"), output);
+    }
+
+    @Test
+    void uniqueStrategyHandlesComplexValuesAndScalarTypes() throws Exception {
+        String content = """
+                items:
+                  - a
+                  - a
+                  - key: one
+                    nested:
+                      - 1
+                  - [1, 2]
+                  - null
+                  - true
+                  - 1
+                  - 3000000000
+                  - 999999999999999999999999
+                  - 1.5
+                  - .inf
+                  - text
+                """;
+        File first = yaml("first.yaml", content);
+        File second = yaml("second.yaml", content + "  - new\n");
+
+        String output = merge(options(MergeOptions.ListMergeStrategy.UNIQUE, MergeOptions.NullHandling.KEEP, ""), first,
+                second);
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> parsed = (Map<String, Object>) new Yaml().load(output);
+        @SuppressWarnings("unchecked")
+        java.util.List<Object> items = (java.util.List<Object>) parsed.get("items");
+        assertEquals(12, items.size());
+        assertEquals("new", items.get(11));
+    }
+
+    @Test
+    void supportsFlowStylesFormattingOptionsAndNullFlowStyle() throws Exception {
+        File file = yaml("format.yaml", """
+                service:
+                  name: demo
+                items:
+                  - one
+                  - two
+                """);
+
+        String flow = mergeWithFormatting(defaults(), DumperOptions.FlowStyle.FLOW, 4, 20, file);
+        assertTrue(flow.contains("{"), flow);
+        String auto = mergeWithFormatting(defaults(), DumperOptions.FlowStyle.AUTO, 0, 0, file);
+        assertTrue(auto.contains("service:"), auto);
+        String nullStyle = mergeWithFormatting(defaults(), null, 0, 0, file);
+        assertFalse(nullStyle.isEmpty());
+    }
+
+    @Test
+    void rejectsNonScalarMapKeys() throws Exception {
+        File file = yaml("complex-key.yaml", "? [a, b]\n: value\n");
+
+        IllegalArgumentException keyIdError = assertThrows(IllegalArgumentException.class,
+                () -> merge(defaults(), file));
+        assertEquals("Unsupported non-scalar map key", keyIdError.getMessage());
+
+        IllegalArgumentException keyNameError = assertThrows(IllegalArgumentException.class,
+                () -> merge(options(MergeOptions.ListMergeStrategy.APPEND, MergeOptions.NullHandling.KEEP, "_"), file));
+        assertEquals("Unsupported non-scalar map key", keyNameError.getMessage());
+    }
+
+    @Test
     void keepsConflictErrorMessages() throws Exception {
         File scalar = yaml("scalar.yaml", "items: scalar\n");
         File list = yaml("list.yaml", "items:\n  - a\n");
@@ -291,6 +399,12 @@ class CommentPreservingYamlMergerTest {
                 () -> merge(defaults(), intValue, mapValue));
         assertTrue(unknownError.getMessage().startsWith("Cannot merge element of unknown type: foo: "),
                 unknownError.getMessage());
+
+        File listValue = yaml("list-conflict.yaml", "foo:\n  - a\n");
+        IllegalArgumentException listMapError = assertThrows(IllegalArgumentException.class,
+                () -> merge(defaults(), listValue, mapValue));
+        assertTrue(listMapError.getMessage().startsWith("Cannot merge element of unknown type: foo: "),
+                listMapError.getMessage());
     }
 
 }

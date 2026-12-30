@@ -231,15 +231,20 @@ final class YamlMerger {
         }
 
         List<Object> originalList = (List<Object>) mergedResult.get(key);
-        switch (options.listMergeStrategy()) {
-            case APPEND -> originalList.addAll(yamlValue);
-            case PREPEND -> originalList.addAll(0, yamlValue);
-            case REPLACE -> {
-                List<Object> replacement = new ArrayList<Object>();
-                replacement.addAll(yamlValue);
-                mergedResult.put(key, replacement);
-            }
-            case UNIQUE -> uniqueList(originalList, yamlValue);
+        MergeOptions.ListMergeStrategy strategy = options.listMergeStrategy();
+        if (strategy == MergeOptions.ListMergeStrategy.APPEND) {
+            originalList.addAll(yamlValue);
+        }
+        else if (strategy == MergeOptions.ListMergeStrategy.PREPEND) {
+            originalList.addAll(0, yamlValue);
+        }
+        else if (strategy == MergeOptions.ListMergeStrategy.REPLACE) {
+            List<Object> replacement = new ArrayList<Object>();
+            replacement.addAll(yamlValue);
+            mergedResult.put(key, replacement);
+        }
+        else {
+            uniqueList(originalList, yamlValue);
         }
     }
 

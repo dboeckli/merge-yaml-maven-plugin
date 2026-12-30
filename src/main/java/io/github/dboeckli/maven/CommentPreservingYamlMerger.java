@@ -90,15 +90,13 @@ final class CommentPreservingYamlMerger {
                 validateNode(item);
             }
         }
-        else if (node instanceof ScalarNode scalar) {
+        else {
+            ScalarNode scalar = (ScalarNode) node;
             Tag tag = scalar.getTag();
             if (!Tag.STR.equals(tag) && !Tag.INT.equals(tag) && !Tag.FLOAT.equals(tag) && !Tag.BOOL.equals(tag)
                     && !Tag.NULL.equals(tag)) {
                 throw new IllegalArgumentException("Unsupported YAML tag: " + tag);
             }
-        }
-        else {
-            throw new IllegalArgumentException("Unsupported YAML node type: " + node.getNodeType());
         }
     }
 
@@ -153,15 +151,13 @@ final class CommentPreservingYamlMerger {
                 continue;
             }
             if (isNull(incomingValue)) {
-                switch (options.nullHandling()) {
-                    case KEEP -> {
-                        applyMergedComments(existing.getKeyNode(), incomingKey, existing.getKeyNode());
-                        applyMergedComments(existing.getValueNode(), incomingValue, incomingValue);
-                        tuples.put(keyId, new NodeTuple(existing.getKeyNode(), incomingValue));
-                    }
-                    case SKIP -> {
-                    }
-                    case REMOVE -> tuples.remove(keyId);
+                if (options.nullHandling() == MergeOptions.NullHandling.KEEP) {
+                    applyMergedComments(existing.getKeyNode(), incomingKey, existing.getKeyNode());
+                    applyMergedComments(existing.getValueNode(), incomingValue, incomingValue);
+                    tuples.put(keyId, new NodeTuple(existing.getKeyNode(), incomingValue));
+                }
+                else if (options.nullHandling() == MergeOptions.NullHandling.REMOVE) {
+                    tuples.remove(keyId);
                 }
                 continue;
             }
@@ -184,7 +180,7 @@ final class CommentPreservingYamlMerger {
                             "Cannot merge complex element into a simple element: " + keyName);
                 }
                 else {
-                    throw unknownValueType(keyName, incomingValue);
+                    throw unknownValueType(keyName);
                 }
             }
             else if (incomingValue instanceof SequenceNode incomingSequence) {
@@ -196,12 +192,9 @@ final class CommentPreservingYamlMerger {
                     throw new IllegalArgumentException("Cannot merge a list with a non-list: " + keyName);
                 }
             }
-            else if (incomingValue instanceof ScalarNode) {
+            else {
                 applyMergedComments(existingValue, incomingValue, incomingValue);
                 tuples.put(keyId, new NodeTuple(existing.getKeyNode(), incomingValue));
-            }
-            else {
-                throw unknownValueType(keyName, incomingValue);
             }
         }
         target.setValue(new ArrayList<>(tuples.values()));
@@ -209,28 +202,29 @@ final class CommentPreservingYamlMerger {
 
     private static SequenceNode mergeSequence(SequenceNode existing, SequenceNode incoming, MergeOptions options) {
         List<Node> items = new ArrayList<>();
-        switch (options.listMergeStrategy()) {
-            case APPEND -> {
-                items.addAll(existing.getValue());
-                items.addAll(incoming.getValue());
+        MergeOptions.ListMergeStrategy strategy = options.listMergeStrategy();
+        if (strategy == MergeOptions.ListMergeStrategy.APPEND) {
+            items.addAll(existing.getValue());
+            items.addAll(incoming.getValue());
+        }
+        else if (strategy == MergeOptions.ListMergeStrategy.PREPEND) {
+            items.addAll(incoming.getValue());
+            items.addAll(existing.getValue());
+        }
+        else if (strategy == MergeOptions.ListMergeStrategy.REPLACE) {
+            items.addAll(incoming.getValue());
+        }
+        else {
+            List<Object> values = new ArrayList<>();
+            for (Node item : existing.getValue()) {
+                items.add(item);
+                values.add(toValue(item));
             }
-            case PREPEND -> {
-                items.addAll(incoming.getValue());
-                items.addAll(existing.getValue());
-            }
-            case REPLACE -> items.addAll(incoming.getValue());
-            case UNIQUE -> {
-                List<Object> values = new ArrayList<>();
-                for (Node item : existing.getValue()) {
+            for (Node item : incoming.getValue()) {
+                Object value = toValue(item);
+                if (!values.contains(value)) {
+                    values.add(value);
                     items.add(item);
-                    values.add(toValue(item));
-                }
-                for (Node item : incoming.getValue()) {
-                    Object value = toValue(item);
-                    if (!values.contains(value)) {
-                        values.add(value);
-                        items.add(item);
-                    }
                 }
             }
         }
@@ -289,39 +283,37 @@ final class CommentPreservingYamlMerger {
             }
             return result;
         }
-        if (node instanceof ScalarNode scalar) {
-            Tag tag = scalar.getTag();
-            String value = scalar.getValue();
-            if (Tag.NULL.equals(tag)) {
-                return null;
+        ScalarNode scalar = (ScalarNode) node;
+        Tag tag = scalar.getTag();
+        String value = scalar.getValue();
+        if (Tag.NULL.equals(tag)) {
+            return null;
+        }
+        if (Tag.BOOL.equals(tag)) {
+            return Boolean.parseBoolean(value);
+        }
+        if (Tag.INT.equals(tag)) {
+            try {
+                return Integer.valueOf(value);
             }
-            if (Tag.BOOL.equals(tag)) {
-                return Boolean.parseBoolean(value);
-            }
-            if (Tag.INT.equals(tag)) {
+            catch (NumberFormatException ex) {
                 try {
-                    return Integer.valueOf(value);
+                    return Long.valueOf(value);
                 }
-                catch (NumberFormatException ex) {
-                    try {
-                        return Long.valueOf(value);
-                    }
-                    catch (NumberFormatException ignored) {
-                        return value;
-                    }
-                }
-            }
-            if (Tag.FLOAT.equals(tag)) {
-                try {
-                    return Double.valueOf(value);
-                }
-                catch (NumberFormatException ex) {
+                catch (NumberFormatException ignored) {
                     return value;
                 }
             }
-            return value;
         }
-        return null;
+        if (Tag.FLOAT.equals(tag)) {
+            try {
+                return Double.valueOf(value);
+            }
+            catch (NumberFormatException ex) {
+                return value;
+            }
+        }
+        return value;
     }
 
     private static boolean isNull(Node node) {
@@ -346,10 +338,9 @@ final class CommentPreservingYamlMerger {
         throw new IllegalArgumentException("Unsupported non-scalar map key");
     }
 
-    private static IllegalArgumentException unknownValueType(String key, Node incoming) {
-        String className = incoming instanceof MappingNode ? "java.util.LinkedHashMap"
-                : incoming instanceof SequenceNode ? "java.util.ArrayList" : incoming.getClass().getName();
-        return new IllegalArgumentException("Cannot merge element of unknown type: " + key + ": " + className);
+    private static IllegalArgumentException unknownValueType(String key) {
+        return new IllegalArgumentException(
+                "Cannot merge element of unknown type: " + key + ": java.util.LinkedHashMap");
     }
 
     private static void applyMergedComments(Node earlier, Node later, Node result) {

@@ -27,9 +27,12 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 final class YamlFileResolver {
+
+    private static final Pattern GLOB_META = Pattern.compile("[*?\\[\\]{}]");
 
     private YamlFileResolver() {
     }
@@ -72,20 +75,21 @@ final class YamlFileResolver {
 
     private static List<Path> expandDirectory(Path base, Path directory, String entry, boolean ignoreMissingFiles,
             List<String> warnings) throws IOException {
+        List<Path> matches;
         try (Stream<Path> stream = Files.walk(directory)) {
-            List<Path> matches = stream.filter(Files::isRegularFile)
+            matches = stream.filter(Files::isRegularFile)
                 .filter(YamlFileResolver::isYamlFile)
                 .sorted(Comparator.comparing((Path path) -> sortKey(base, path)))
                 .toList();
-            if (matches.isEmpty()) {
-                if (ignoreMissingFiles) {
-                    warnings.add("Skipping directory without YAML files: " + entry);
-                    return List.of();
-                }
-                throw new IllegalArgumentException("No YAML files found in directory: " + entry);
-            }
-            return matches;
         }
+        if (matches.isEmpty()) {
+            if (ignoreMissingFiles) {
+                warnings.add("Skipping directory without YAML files: " + entry);
+                return List.of();
+            }
+            throw new IllegalArgumentException("No YAML files found in directory: " + entry);
+        }
+        return matches;
     }
 
     private static List<Path> expandGlob(Path base, String pattern, boolean ignoreMissingFiles, List<String> warnings)
@@ -93,28 +97,22 @@ final class YamlFileResolver {
         boolean absolute = Paths.get(pattern).isAbsolute();
         Path matchBase = absolute ? base.getRoot() : base;
         PathMatcher matcher = FileSystems.getDefault().getPathMatcher("glob:" + pattern);
-        Path walkRoot = matchBase;
-        for (String segment : pattern.split("[/\\\\]")) {
-            if (!segment.isEmpty()) {
-                if (hasGlobMeta(segment)) {
-                    break;
-                }
-                walkRoot = walkRoot.resolve(segment);
-            }
-        }
+        String literalPrefix = GLOB_META.split(pattern, 2)[0];
+        Path walkRoot = base.resolve(literalPrefix).normalize();
         if (!Files.isDirectory(walkRoot)) {
             return noGlobMatches(pattern, ignoreMissingFiles, warnings);
         }
+        List<Path> matches;
         try (Stream<Path> stream = Files.walk(walkRoot)) {
-            List<Path> matches = stream.filter(Files::isRegularFile)
-                .filter(path -> matcher.matches(matchBase.relativize(path)))
+            matches = stream.filter(Files::isRegularFile)
+                .filter(path -> matcher.matches(absolute ? path : matchBase.relativize(path)))
                 .sorted(Comparator.comparing((Path path) -> sortKey(base, path)))
                 .toList();
-            if (matches.isEmpty()) {
-                return noGlobMatches(pattern, ignoreMissingFiles, warnings);
-            }
-            return matches;
         }
+        if (matches.isEmpty()) {
+            return noGlobMatches(pattern, ignoreMissingFiles, warnings);
+        }
+        return matches;
     }
 
     private static List<Path> noGlobMatches(String pattern, boolean ignoreMissingFiles, List<String> warnings) {
@@ -126,8 +124,7 @@ final class YamlFileResolver {
     }
 
     private static boolean hasGlobMeta(String value) {
-        return value.indexOf('*') >= 0 || value.indexOf('?') >= 0 || value.indexOf('[') >= 0 || value.indexOf(']') >= 0
-                || value.indexOf('{') >= 0 || value.indexOf('}') >= 0;
+        return GLOB_META.matcher(value).find();
     }
 
     private static boolean isYamlFile(Path path) {
