@@ -70,14 +70,14 @@ The configuration is drop-in compatible with `cd.connect.maven:merge-yaml-plugin
 
 ### Parameters
 
-| Parameter | Default | Description |
-| --- | --- | --- |
-| `files` | required | YAML files to merge, in order |
-| `finalYaml` | required | Output file |
-| `flowStyle` | `AUTO` | SnakeYAML flow style: `AUTO`, `BLOCK` or `FLOW` |
+|     Parameter     |  Default   |                                                     Description                                                     |
+|-------------------|------------|---------------------------------------------------------------------------------------------------------------------|
+| `files`           | required   | YAML files to merge, in order                                                                                       |
+| `finalYaml`       | required   | Output file                                                                                                         |
+| `flowStyle`       | `AUTO`     | SnakeYAML flow style: `AUTO`, `BLOCK` or `FLOW`                                                                     |
 | `varSubstitution` | `MUSTACHE` | `MUSTACHE` substitutes environment variables (Mustache) into each file before parsing; `NONE` disables substitution |
-| `indentSize` | ignored | Accepted for configuration compatibility; not applied (same as original) |
-| `lineLength` | ignored | Accepted for configuration compatibility; not applied (same as original) |
+| `indentSize`      | ignored    | Accepted for configuration compatibility; not applied (same as original)                                            |
+| `lineLength`      | ignored    | Accepted for configuration compatibility; not applied (same as original)                                            |
 
 ### Merge semantics
 

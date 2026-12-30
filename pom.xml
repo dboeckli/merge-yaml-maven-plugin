@@ -58,6 +58,8 @@
     <maven-invoker-plugin.version>3.10.1</maven-invoker-plugin.version>
     <jacoco.version>0.8.16</jacoco.version>
     <sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
+    <spring-javaformat-maven-plugin.version>0.0.48</spring-javaformat-maven-plugin.version>
+    <spotless-maven-plugin.version>3.12.0</spotless-maven-plugin.version>
     <sonar.java.coveragePlugin>jacoco</sonar.java.coveragePlugin>
     <sonar.dynamicAnalysis>reuseReports</sonar.dynamicAnalysis>
     <sonar.language>java</sonar.language>
@@ -108,6 +110,92 @@
 
   <build>
     <plugins>
+      <plugin>
+        <groupId>io.spring.javaformat</groupId>
+        <artifactId>spring-javaformat-maven-plugin</artifactId>
+        <version>${spring-javaformat-maven-plugin.version}</version>
+        <executions>
+          <execution>
+            <goals>
+              <goal>validate</goal>
+            </goals>
+            <phase>validate</phase>
+            <inherited>true</inherited>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>com.diffplug.spotless</groupId>
+        <artifactId>spotless-maven-plugin</artifactId>
+        <version>${spotless-maven-plugin.version}</version>
+        <configuration>
+          <pom>
+            <includes>
+              <include>pom.xml</include>
+            </includes>
+            <excludes>
+              <exclude>target/**</exclude>
+              <exclude>**/node_modules/**</exclude>
+            </excludes>
+            <sortPom>
+              <!-- to avoid conflicts with release maven plugin -->
+              <spaceBeforeCloseEmptyElement>true</spaceBeforeCloseEmptyElement>
+            </sortPom>
+          </pom>
+          <markdown>
+            <includes>
+              <include>**/*.md</include>
+            </includes>
+            <excludes>
+              <exclude>AGENTS.md</exclude>
+              <exclude>CLAUDE.md</exclude>
+              <exclude>target/**</exclude>
+              <exclude>**/node_modules/**</exclude>
+            </excludes>
+            <flexmark />
+          </markdown>
+          <json>
+            <includes>
+              <include>**/*.json</include>
+            </includes>
+            <excludes>
+              <exclude>target/**</exclude>
+              <exclude>**/node_modules/**</exclude>
+              <exclude>.github/**</exclude>
+              <exclude>.idea/**</exclude>
+            </excludes>
+            <prettier />
+          </json>
+          <yaml>
+            <includes>
+              <include>src/main/resources/application*.yaml</include>
+              <include>src/main/resources/application*.yml</include>
+            </includes>
+            <prettier />
+          </yaml>
+          <shell>
+            <includes>
+              <include>**/*.sh</include>
+            </includes>
+            <excludes>
+              <exclude>target/**</exclude>
+              <exclude>**/node_modules/**</exclude>
+            </excludes>
+            <shfmt>
+              <version>3.15.0</version>
+            </shfmt>
+          </shell>
+        </configuration>
+        <executions>
+          <execution>
+            <id>enforce-format</id>
+            <goals>
+              <goal>check</goal>
+            </goals>
+            <phase>validate</phase>
+          </execution>
+        </executions>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>

@@ -32,110 +32,111 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class YamlMergerTest {
 
-	@TempDir
-	Path tempDir;
+    @TempDir
+    Path tempDir;
 
-	private File yaml(String name, String content) throws Exception {
-		Path file = tempDir.resolve(name);
-		Files.writeString(file, content);
-		return file.toFile();
-	}
+    private File yaml(String name, String content) throws Exception {
+        Path file = tempDir.resolve(name);
+        Files.writeString(file, content);
+        return file.toFile();
+    }
 
-	private Map<String, Object> merge(String varSubstitution, File... files) throws Exception {
-		return YamlMerger.merge(List.of(files), new HashMap<>(), varSubstitution, DumperOptions.FlowStyle.AUTO);
-	}
+    private Map<String, Object> merge(String varSubstitution, File... files) throws Exception {
+        return YamlMerger.merge(List.of(files), new HashMap<>(), varSubstitution, DumperOptions.FlowStyle.AUTO);
+    }
 
-	@Test
-	void mergesMapsRecursivelyAndOverridesScalars() throws Exception {
-		File first = yaml("first.yaml", """
-			foo:
-			  bar: true
-			  nested:
-			    keep: 1
-			    override: old
-			baz: first
-			""");
-		File second = yaml("second.yaml", """
-			foo:
-			  nested:
-			    override: new
-			baz: second
-			qux: added
-			""");
+    @Test
+    void mergesMapsRecursivelyAndOverridesScalars() throws Exception {
+        File first = yaml("first.yaml", """
+                foo:
+                  bar: true
+                  nested:
+                    keep: 1
+                    override: old
+                baz: first
+                """);
+        File second = yaml("second.yaml", """
+                foo:
+                  nested:
+                    override: new
+                baz: second
+                qux: added
+                """);
 
-		Map<String, Object> result = merge("NONE", first, second);
+        Map<String, Object> result = merge("NONE", first, second);
 
-		@SuppressWarnings("unchecked")
-		Map<String, Object> foo = (Map<String, Object>) result.get("foo");
-		@SuppressWarnings("unchecked")
-		Map<String, Object> nested = (Map<String, Object>) foo.get("nested");
-		assertEquals(true, foo.get("bar"));
-		assertEquals(1, nested.get("keep"));
-		assertEquals("new", nested.get("override"));
-		assertEquals("second", result.get("baz"));
-		assertEquals("added", result.get("qux"));
-	}
+        @SuppressWarnings("unchecked")
+        Map<String, Object> foo = (Map<String, Object>) result.get("foo");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> nested = (Map<String, Object>) foo.get("nested");
+        assertEquals(true, foo.get("bar"));
+        assertEquals(1, nested.get("keep"));
+        assertEquals("new", nested.get("override"));
+        assertEquals("second", result.get("baz"));
+        assertEquals("added", result.get("qux"));
+    }
 
-	@Test
-	void appendsLists() throws Exception {
-		File first = yaml("first.yaml", """
-			items:
-			  - one
-			  - two
-			""");
-		File second = yaml("second.yaml", """
-			items:
-			  - three
-			""");
+    @Test
+    void appendsLists() throws Exception {
+        File first = yaml("first.yaml", """
+                items:
+                  - one
+                  - two
+                """);
+        File second = yaml("second.yaml", """
+                items:
+                  - three
+                """);
 
-		Map<String, Object> result = merge("NONE", first, second);
+        Map<String, Object> result = merge("NONE", first, second);
 
-		assertEquals(List.of("one", "two", "three"), result.get("items"));
-	}
+        assertEquals(List.of("one", "two", "three"), result.get("items"));
+    }
 
-	@Test
-	void substitutesEnvironmentScopeWithMustache() throws Exception {
-		File file = yaml("template.yaml", """
-			value: "{{MY_VAR}}"
-			""");
-		Map<String, Object> scope = new HashMap<>();
-		scope.put("MY_VAR", "from-env");
+    @Test
+    void substitutesEnvironmentScopeWithMustache() throws Exception {
+        File file = yaml("template.yaml", """
+                value: "{{MY_VAR}}"
+                """);
+        Map<String, Object> scope = new HashMap<>();
+        scope.put("MY_VAR", "from-env");
 
-		Map<String, Object> result = YamlMerger.merge(List.of(file), scope, "MUSTACHE", DumperOptions.FlowStyle.AUTO);
+        Map<String, Object> result = YamlMerger.merge(List.of(file), scope, "MUSTACHE", DumperOptions.FlowStyle.AUTO);
 
-		assertEquals("from-env", result.get("value"));
-	}
+        assertEquals("from-env", result.get("value"));
+    }
 
-	@Test
-	void keepsMustachePlaceholdersWhenDisabled() throws Exception {
-		File file = yaml("template.yaml", """
-			value: "{{MY_VAR}}"
-			""");
-		Map<String, Object> scope = new HashMap<>();
-		scope.put("MY_VAR", "from-env");
+    @Test
+    void keepsMustachePlaceholdersWhenDisabled() throws Exception {
+        File file = yaml("template.yaml", """
+                value: "{{MY_VAR}}"
+                """);
+        Map<String, Object> scope = new HashMap<>();
+        scope.put("MY_VAR", "from-env");
 
-		Map<String, Object> result = YamlMerger.merge(List.of(file), scope, "NONE", DumperOptions.FlowStyle.AUTO);
+        Map<String, Object> result = YamlMerger.merge(List.of(file), scope, "NONE", DumperOptions.FlowStyle.AUTO);
 
-		assertEquals("{{MY_VAR}}", result.get("value"));
-	}
+        assertEquals("{{MY_VAR}}", result.get("value"));
+    }
 
-	@Test
-	void failsWhenMergingListWithNonList() throws Exception {
-		File first = yaml("first.yaml", "items: scalar\n");
-		File second = yaml("second.yaml", "items:\n  - one\n");
+    @Test
+    void failsWhenMergingListWithNonList() throws Exception {
+        File first = yaml("first.yaml", "items: scalar\n");
+        File second = yaml("second.yaml", "items:\n  - one\n");
 
-		IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
-			() -> merge("NONE", first, second));
-		assertTrue(error.getMessage().contains("Cannot merge a list with a non-list: items"));
-	}
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> merge("NONE", first, second));
+        assertTrue(error.getMessage().contains("Cannot merge a list with a non-list: items"));
+    }
 
-	@Test
-	void failsWhenMergingMapIntoSimpleElement() throws Exception {
-		File first = yaml("first.yaml", "foo: scalar\n");
-		File second = yaml("second.yaml", "foo:\n  bar: true\n");
+    @Test
+    void failsWhenMergingMapIntoSimpleElement() throws Exception {
+        File first = yaml("first.yaml", "foo: scalar\n");
+        File second = yaml("second.yaml", "foo:\n  bar: true\n");
 
-		IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
-			() -> merge("NONE", first, second));
-		assertTrue(error.getMessage().contains("Cannot merge complex element into a simple element: foo"));
-	}
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> merge("NONE", first, second));
+        assertTrue(error.getMessage().contains("Cannot merge complex element into a simple element: foo"));
+    }
+
 }

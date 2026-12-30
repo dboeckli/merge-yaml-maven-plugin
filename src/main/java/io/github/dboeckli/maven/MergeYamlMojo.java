@@ -37,46 +37,47 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-@Mojo(name = "mergeYaml",
-	defaultPhase = LifecyclePhase.INITIALIZE,
-	requiresDependencyResolution = ResolutionScope.NONE, threadSafe = true)
+@Mojo(name = "mergeYaml", defaultPhase = LifecyclePhase.INITIALIZE, requiresDependencyResolution = ResolutionScope.NONE,
+        threadSafe = true)
 public class MergeYamlMojo extends AbstractMojo {
 
-	@Parameter(name = "finalYaml", required = true, property = "merge-yaml.finalYaml")
-	String finalYaml;
+    @Parameter(name = "finalYaml", required = true, property = "merge-yaml.finalYaml")
+    String finalYaml;
 
-	@Parameter(name = "files", required = true, property = "merge-yaml.files")
-	List<File> files;
+    @Parameter(name = "files", required = true, property = "merge-yaml.files")
+    List<File> files;
 
-	@Parameter(name = "flowStyle", property = "merge-yaml.flowStyle", defaultValue = "AUTO")
-	DumperOptions.FlowStyle flowStyle;
+    @Parameter(name = "flowStyle", property = "merge-yaml.flowStyle", defaultValue = "AUTO")
+    DumperOptions.FlowStyle flowStyle;
 
-	@Parameter(name = "varSubstitution", property = "merge-yaml.varSubstitution", defaultValue = "MUSTACHE")
-	String varSubstitution;
+    @Parameter(name = "varSubstitution", property = "merge-yaml.varSubstitution", defaultValue = "MUSTACHE")
+    String varSubstitution;
 
-	@Parameter(name = "indentSize", property = "merge-yaml.indentSize")
-	int indentSize;
+    @Parameter(name = "indentSize", property = "merge-yaml.indentSize")
+    int indentSize;
 
-	@Parameter(name = "lineLength", property = "merge-yaml.lineLength")
-	int lineLength;
+    @Parameter(name = "lineLength", property = "merge-yaml.lineLength")
+    int lineLength;
 
-	@Override
-	public void execute() throws MojoExecutionException, MojoFailureException {
-		Map<String, Object> scope = new HashMap<String, Object>();
-		scope.putAll(System.getenv());
+    @Override
+    public void execute() throws MojoExecutionException, MojoFailureException {
+        Map<String, Object> scope = new HashMap<String, Object>();
+        scope.putAll(System.getenv());
 
-		try {
-			Map<String, Object> merged = YamlMerger.merge(files, scope, varSubstitution, flowStyle);
+        try {
+            Map<String, Object> merged = YamlMerger.merge(files, scope, varSubstitution, flowStyle);
 
-			DumperOptions opts = new DumperOptions();
-			opts.setDefaultFlowStyle(flowStyle);
-			String output = new Yaml(opts).dump(merged);
+            DumperOptions opts = new DumperOptions();
+            opts.setDefaultFlowStyle(flowStyle);
+            String output = new Yaml(opts).dump(merged);
 
-			FileUtils.write(new File(finalYaml), output, StandardCharsets.UTF_8);
+            FileUtils.write(new File(finalYaml), output, StandardCharsets.UTF_8);
 
-			getLog().debug("Written " + finalYaml);
-		} catch (IOException e) {
-			throw new MojoFailureException("Unable to merge yaml", e);
-		}
-	}
+            getLog().debug("Written " + finalYaml);
+        }
+        catch (IOException e) {
+            throw new MojoFailureException("Unable to merge yaml", e);
+        }
+    }
+
 }
