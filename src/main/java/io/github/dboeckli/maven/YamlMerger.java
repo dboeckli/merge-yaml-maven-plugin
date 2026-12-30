@@ -71,23 +71,27 @@ final class YamlMerger {
 
         Map<String, Object> mergedResult = new LinkedHashMap<String, Object>();
         for (File file : files) {
-            try (InputStream in = new FileInputStream(file)) {
-                final String entireFile = IOUtils.toString(in, StandardCharsets.UTF_8);
+            String substitutedFile = readAndSubstitute(file, scope, varSubstitution, escapeHtml);
 
-                String substitutedFile = entireFile;
-                if (VarSubstitution.valueOf(varSubstitution) == VarSubstitution.MUSTACHE) {
-                    Mustache.Compiler compiler = escapeHtml ? MUSTACHE_COMPILER : MUSTACHE_COMPILER_UNESCAPED;
-                    substitutedFile = compiler.compile(entireFile).execute(scope);
-                }
+            @SuppressWarnings("unchecked")
+            final Map<String, Object> yamlContents = (Map<String, Object>) yaml.load(substitutedFile);
 
-                @SuppressWarnings("unchecked")
-                final Map<String, Object> yamlContents = (Map<String, Object>) yaml.load(substitutedFile);
-
-                mergeInternal(mergedResult, filterIgnoredKeys(yamlContents, options.keyIgnorePrefix()), options);
-            }
+            mergeInternal(mergedResult, filterIgnoredKeys(yamlContents, options.keyIgnorePrefix()), options);
         }
 
         return mergedResult;
+    }
+
+    static String readAndSubstitute(File file, Map<String, Object> scope, String varSubstitution, boolean escapeHtml)
+            throws IOException {
+        try (InputStream in = new FileInputStream(file)) {
+            final String entireFile = IOUtils.toString(in, StandardCharsets.UTF_8);
+            if (VarSubstitution.valueOf(varSubstitution) == VarSubstitution.MUSTACHE) {
+                Mustache.Compiler compiler = escapeHtml ? MUSTACHE_COMPILER : MUSTACHE_COMPILER_UNESCAPED;
+                return compiler.compile(entireFile).execute(scope);
+            }
+            return entireFile;
+        }
     }
 
     @SuppressWarnings("unchecked")

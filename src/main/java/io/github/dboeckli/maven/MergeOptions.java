@@ -15,9 +15,14 @@
  */
 package io.github.dboeckli.maven;
 
-record MergeOptions(ListMergeStrategy listMergeStrategy, NullHandling nullHandling, String keyIgnorePrefix) {
+record MergeOptions(ListMergeStrategy listMergeStrategy, NullHandling nullHandling, String keyIgnorePrefix,
+        boolean preserveComments) {
 
-    static final MergeOptions DEFAULTS = new MergeOptions(ListMergeStrategy.APPEND, NullHandling.KEEP, "");
+    static final MergeOptions DEFAULTS = new MergeOptions(ListMergeStrategy.APPEND, NullHandling.KEEP, "", false);
+
+    MergeOptions(ListMergeStrategy listMergeStrategy, NullHandling nullHandling, String keyIgnorePrefix) {
+        this(listMergeStrategy, nullHandling, keyIgnorePrefix, false);
+    }
 
     MergeOptions {
         keyIgnorePrefix = keyIgnorePrefix == null ? "" : keyIgnorePrefix;

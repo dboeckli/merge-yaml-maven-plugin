@@ -151,6 +151,7 @@
       <tr><td><code>listMergeStrategy</code></td><td><code>APPEND</code></td><td>List merge behavior: <code>APPEND</code>, <code>REPLACE</code>, <code>PREPEND</code> or <code>UNIQUE</code></td></tr>
       <tr><td><code>nullHandling</code></td><td><code>KEEP</code></td><td>Null handling for mapping values: <code>KEEP</code>, <code>SKIP</code> or <code>REMOVE</code></td></tr>
       <tr><td><code>keyIgnorePrefix</code></td><td>empty (disabled)</td><td>Case-sensitive key prefix whose matching keys are ignored at all map levels before merging</td></tr>
+      <tr><td><code>preserveComments</code></td><td><code>false</code></td><td>Opt-in comment-preserving merge via SnakeYAML Engine node trees (YAML 1.2 Core schema; layout may differ)</td></tr>
       <tr><td><code>flowStyle</code></td><td><code>AUTO</code></td><td>SnakeYAML flow style: <code>AUTO</code>, <code>BLOCK</code> or <code>FLOW</code></td></tr>
       <tr><td><code>varSubstitution</code></td><td><code>MUSTACHE</code></td><td><code>MUSTACHE</code> substitutes variables into each file before parsing; <code>NONE</code> disables substitution</td></tr>
       <tr><td><code>varSubstitutionScope</code></td><td><code>ENV</code></td><td><code>ENV</code> uses environment variables; <code>ALL</code> also exposes JVM system properties and Maven project properties (<code>project.*</code>, POM <code>&lt;properties&gt;</code>); precedence: project &gt; system &gt; environment</td></tr>
@@ -177,6 +178,24 @@
       at all map levels, including maps inside lists, before merging. Empty prefix disables it.</li>
     <li>Files are read and written as UTF-8.</li>
     <li>YAML inputs are loaded with SnakeYAML <code>SafeConstructor</code>; custom/global tags are rejected.</li>
+  </ul>
+
+  <h2>Preserving comments</h2>
+  <ul>
+    <li>With <code>preserveComments=true</code>, inputs are parsed and merged as SnakeYAML Engine node trees,
+      so YAML comments survive the merge.</li>
+    <li>Block/head, inline and end comments are merged independently: a later non-empty comment overrides the
+      earlier one; an absent comment keeps the earlier comment.</li>
+    <li>New keys/values keep their comments; removed keys drop their comments; <code>SKIP</code> ignores null
+      entries and comments.</li>
+    <li>List strategies keep comments attached to elements: <code>APPEND</code>/<code>PREPEND</code> keep both
+      sides, <code>REPLACE</code> takes the later list, <code>UNIQUE</code> keeps the first occurrence and drops
+      duplicates with their comments.</li>
+    <li>This path uses YAML 1.2 <code>CoreSchema</code>; plain scalars such as <code>yes</code>/<code>no</code>
+      or timestamps may resolve differently than the default classic SnakeYAML path, and output layout may
+      differ slightly.</li>
+    <li>Anchors/aliases, flow-collection comments, complex non-scalar keys and exact blank-line preservation
+      are out of scope.</li>
   </ul>
 
   <h2>Origin &amp; license</h2>

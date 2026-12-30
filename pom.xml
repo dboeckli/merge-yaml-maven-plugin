@@ -50,6 +50,7 @@
     <maven.version>3.10.3</maven.version>
     <maven.plugin-tools.version>3.16.0</maven.plugin-tools.version>
     <snakeyaml.version>2.7</snakeyaml.version>
+    <snakeyaml-engine.version>2.10</snakeyaml-engine.version>
     <commons-io.version>2.22.0</commons-io.version>
     <jmustache.version>1.17</jmustache.version>
     <junit.version>6.1.3</junit.version>
@@ -101,6 +102,11 @@
       <groupId>org.yaml</groupId>
       <artifactId>snakeyaml</artifactId>
       <version>${snakeyaml.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.snakeyaml</groupId>
+      <artifactId>snakeyaml-engine</artifactId>
+      <version>${snakeyaml-engine.version}</version>
     </dependency>
     <dependency>
       <groupId>com.samskivert</groupId>

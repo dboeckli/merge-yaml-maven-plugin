@@ -386,6 +386,28 @@ class MergeYamlMojoTest {
     }
 
     @Test
+    void preservesCommentsWhenEnabledAndDropsByDefault() throws Exception {
+        Path first = tempDir.resolve("first.yaml");
+        Files.writeString(first, "# Header\nservice:\n  # Name docs\n  name: demo # inline name\n");
+
+        Path outputComments = tempDir.resolve("with-comments.yaml");
+        MergeYamlMojo withComments = baseMojo(first, outputComments);
+        withComments.preserveComments = true;
+        withComments.execute();
+        String preserved = Files.readString(outputComments);
+        assertTrue(preserved.contains("# Header"));
+        assertTrue(preserved.contains("# Name docs"));
+        assertTrue(preserved.contains("name: demo # inline name"));
+
+        Path outputDefault = tempDir.resolve("without-comments.yaml");
+        MergeYamlMojo withoutComments = baseMojo(first, outputDefault);
+        withoutComments.execute();
+        String defaultOutput = Files.readString(outputDefault);
+        assertFalse(defaultOutput.contains("# Header"));
+        assertFalse(defaultOutput.contains("# Name docs"));
+    }
+
+    @Test
     void appliesMergeBehaviorOptions() throws Exception {
         Path first = tempDir.resolve("first.yaml");
         Files.writeString(first, "items:\n  - a\nhelper: null\n_helper: drop\n");

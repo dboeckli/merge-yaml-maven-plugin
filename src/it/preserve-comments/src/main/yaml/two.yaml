@@ -1,0 +1,7 @@
+service:
+  # Override docs
+  name: prod
+  extra: true # inline extra
+items:
+  # second item
+  - three
