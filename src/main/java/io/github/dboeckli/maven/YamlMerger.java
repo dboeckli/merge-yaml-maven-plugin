@@ -137,11 +137,11 @@ final class YamlMerger {
     private static void mergeEntry(Map<String, Object> mergedResult, String key, Object yamlValue,
             MergeOptions options) {
         if (yamlValue == null) {
-            switch (options.nullHandling()) {
-                case KEEP -> mergedResult.put(key, null);
-                case SKIP -> {
-                }
-                case REMOVE -> mergedResult.remove(key);
+            if (options.nullHandling() == MergeOptions.NullHandling.KEEP) {
+                mergedResult.put(key, null);
+            }
+            else if (options.nullHandling() == MergeOptions.NullHandling.REMOVE) {
+                mergedResult.remove(key);
             }
             return;
         }

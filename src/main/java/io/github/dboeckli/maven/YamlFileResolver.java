@@ -95,20 +95,19 @@ final class YamlFileResolver {
         PathMatcher matcher = FileSystems.getDefault().getPathMatcher("glob:" + pattern);
         Path walkRoot = matchBase;
         for (String segment : pattern.split("[/\\\\]")) {
-            if (segment.isEmpty()) {
-                continue;
+            if (!segment.isEmpty()) {
+                if (hasGlobMeta(segment)) {
+                    break;
+                }
+                walkRoot = walkRoot.resolve(segment);
             }
-            if (hasGlobMeta(segment)) {
-                break;
-            }
-            walkRoot = walkRoot.resolve(segment);
         }
         if (!Files.isDirectory(walkRoot)) {
             return noGlobMatches(pattern, ignoreMissingFiles, warnings);
         }
         try (Stream<Path> stream = Files.walk(walkRoot)) {
             List<Path> matches = stream.filter(Files::isRegularFile)
-                .filter((path) -> matcher.matches(matchBase.relativize(path)))
+                .filter(path -> matcher.matches(matchBase.relativize(path)))
                 .sorted(Comparator.comparing((Path path) -> sortKey(base, path)))
                 .toList();
             if (matches.isEmpty()) {

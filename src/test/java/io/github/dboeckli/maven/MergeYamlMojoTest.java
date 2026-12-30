@@ -354,7 +354,7 @@ class MergeYamlMojoTest {
     }
 
     @Test
-    void failsWhenIgnoreMissingFilesLeavesNoFiles() throws Exception {
+    void failsWhenIgnoreMissingFilesLeavesNoFiles() {
         MergeYamlMojo mojo = new MergeYamlMojo();
         mojo.baseDir = tempDir.toFile();
         mojo.finalYaml = tempDir.resolve("out.yaml").toString();
