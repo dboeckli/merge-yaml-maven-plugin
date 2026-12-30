@@ -42,6 +42,7 @@ final class YamlMerger {
 
     private static final Mustache.Compiler MUSTACHE_COMPILER = Mustache.compiler().escapeHTML(true).defaultValue("");
 
+    @SuppressWarnings("java:S5247")
     private static final Mustache.Compiler MUSTACHE_COMPILER_UNESCAPED = Mustache.compiler()
         .escapeHTML(false)
         .defaultValue("");
