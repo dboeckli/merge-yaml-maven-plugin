@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -107,6 +108,21 @@ class YamlMergerTest {
     }
 
     @Test
+    void escapesHtmlAndReplacesMissingVariablesWithMustache() throws Exception {
+        File file = yaml("template.yaml", """
+                special: "{{SPECIAL}}"
+                missing: "{{MISSING}}"
+                """);
+        Map<String, Object> scope = new HashMap<>();
+        scope.put("SPECIAL", "a&b<c>");
+
+        Map<String, Object> result = YamlMerger.merge(List.of(file), scope, "MUSTACHE", DumperOptions.FlowStyle.AUTO);
+
+        assertEquals("a&amp;b&lt;c&gt;", result.get("special"));
+        assertEquals("", result.get("missing"));
+    }
+
+    @Test
     void keepsMustachePlaceholdersWhenDisabled() throws Exception {
         File file = yaml("template.yaml", """
                 value: "{{MY_VAR}}"
@@ -137,6 +153,64 @@ class YamlMergerTest {
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                 () -> merge("NONE", first, second));
         assertTrue(error.getMessage().contains("Cannot merge complex element into a simple element: foo"));
+    }
+
+    @Test
+    void ignoresEmptyYamlFile() throws Exception {
+        File first = yaml("first.yaml", "foo: bar\n");
+        File empty = yaml("empty.yaml", "");
+
+        Map<String, Object> result = merge("NONE", first, empty);
+
+        assertEquals("bar", result.get("foo"));
+    }
+
+    @Test
+    void keepsNullValues() throws Exception {
+        File file = yaml("null.yaml", "foo: null\n");
+
+        Map<String, Object> result = merge("NONE", file);
+
+        assertTrue(result.containsKey("foo"));
+        assertNull(result.get("foo"));
+    }
+
+    @Test
+    void overridesScalarWithDouble() throws Exception {
+        File first = yaml("first.yaml", "value: 1.5\n");
+        File second = yaml("second.yaml", "value: 2.5\n");
+
+        Map<String, Object> result = merge("NONE", first, second);
+
+        assertEquals(2.5d, result.get("value"));
+    }
+
+    @Test
+    void failsWhenMergingMapIntoNonSimpleElement() throws Exception {
+        File first = yaml("first.yaml", "foo:\n  - one\n");
+        File second = yaml("second.yaml", "foo:\n  bar: true\n");
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> merge("NONE", first, second));
+        assertTrue(error.getMessage().startsWith("Cannot merge element of unknown type: foo: "));
+    }
+
+    @Test
+    void failsWhenMergingUnknownValueTypeOverScalar() throws Exception {
+        File first = yaml("first.yaml", "foo: scalar\n");
+        File second = yaml("second.yaml", "foo: 2024-01-01\n");
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> merge("NONE", first, second));
+        assertTrue(error.getMessage().startsWith("Cannot merge element of unknown type: foo: "));
+    }
+
+    @Test
+    void failsWhenMergingUnknownValueType() throws Exception {
+        File file = yaml("unknown.yaml", "foo: 2024-01-01\n");
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> merge("NONE", file));
+        assertTrue(error.getMessage().startsWith("Cannot merge element of unknown type: foo: "));
     }
 
 }

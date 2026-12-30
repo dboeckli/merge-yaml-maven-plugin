@@ -19,7 +19,7 @@
  */
 package io.github.dboeckli.maven;
 
-import com.github.mustachejava.DefaultMustacheFactory;
+import com.samskivert.mustache.Mustache;
 import org.apache.commons.io.IOUtils;
 import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.Yaml;
@@ -28,8 +28,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.StringReader;
-import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,7 +35,7 @@ import java.util.Map;
 
 final class YamlMerger {
 
-    private static final DefaultMustacheFactory DEFAULT_MUSTACHE_FACTORY = new DefaultMustacheFactory();
+    private static final Mustache.Compiler MUSTACHE_COMPILER = Mustache.compiler().escapeHTML(true).defaultValue("");
 
     enum VarSubstitution {
 
@@ -59,19 +57,9 @@ final class YamlMerger {
             try (InputStream in = new FileInputStream(file)) {
                 final String entireFile = IOUtils.toString(in, StandardCharsets.UTF_8);
 
-                String substitutedFile;
-                switch (VarSubstitution.valueOf(varSubstitution)) {
-                    case MUSTACHE:
-                        final StringWriter writer = new StringWriter(entireFile.length() + 10);
-                        DEFAULT_MUSTACHE_FACTORY
-                            .compile(new StringReader(entireFile), "mergeyml_" + System.currentTimeMillis())
-                            .execute(writer, scope);
-                        substitutedFile = writer.toString();
-                        break;
-
-                    default:
-                        substitutedFile = entireFile;
-                        break;
+                String substitutedFile = entireFile;
+                if (VarSubstitution.valueOf(varSubstitution) == VarSubstitution.MUSTACHE) {
+                    substitutedFile = MUSTACHE_COMPILER.compile(entireFile).execute(scope);
                 }
 
                 @SuppressWarnings("unchecked")
@@ -84,49 +72,62 @@ final class YamlMerger {
         return mergedResult;
     }
 
-    @SuppressWarnings("unchecked")
     private static void mergeInternal(Map<String, Object> mergedResult, Map<String, Object> yamlContents) {
-        if (yamlContents == null)
+        if (yamlContents == null) {
             return;
+        }
 
-        for (String key : yamlContents.keySet()) {
-            Object yamlValue = yamlContents.get(key);
-            if (yamlValue == null) {
-                mergedResult.put(key, null);
-                continue;
-            }
+        for (Map.Entry<String, Object> entry : yamlContents.entrySet()) {
+            mergeEntry(mergedResult, entry.getKey(), entry.getValue());
+        }
+    }
 
-            Object existingValue = mergedResult.get(key);
-            if (existingValue != null) {
-                if (yamlValue instanceof Map) {
-                    if (existingValue instanceof Map) {
-                        mergeInternal((Map<String, Object>) existingValue, (Map<String, Object>) yamlValue);
-                    }
-                    else if (existingValue instanceof String) {
-                        throw new IllegalArgumentException(
-                                "Cannot merge complex element into a simple element: " + key);
-                    }
-                    else {
-                        throw unknownValueType(key, yamlValue);
-                    }
-                }
-                else if (yamlValue instanceof List) {
-                    mergeLists(mergedResult, key, yamlValue);
-                }
-                else if (isScalar(yamlValue)) {
-                    mergedResult.put(key, yamlValue);
-                }
-                else {
-                    throw unknownValueType(key, yamlValue);
-                }
-            }
-            else if (yamlValue instanceof Map || yamlValue instanceof List || isScalar(yamlValue)) {
+    private static void mergeEntry(Map<String, Object> mergedResult, String key, Object yamlValue) {
+        if (yamlValue == null) {
+            mergedResult.put(key, null);
+            return;
+        }
+
+        Object existingValue = mergedResult.get(key);
+        if (existingValue == null) {
+            if (isMergeable(yamlValue)) {
                 mergedResult.put(key, yamlValue);
             }
             else {
                 throw unknownValueType(key, yamlValue);
             }
+            return;
         }
+
+        if (yamlValue instanceof Map) {
+            mergeMapValue(key, existingValue, yamlValue);
+        }
+        else if (yamlValue instanceof List) {
+            mergeLists(mergedResult, key, yamlValue);
+        }
+        else if (isScalar(yamlValue)) {
+            mergedResult.put(key, yamlValue);
+        }
+        else {
+            throw unknownValueType(key, yamlValue);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void mergeMapValue(String key, Object existingValue, Object yamlValue) {
+        if (existingValue instanceof Map) {
+            mergeInternal((Map<String, Object>) existingValue, (Map<String, Object>) yamlValue);
+        }
+        else if (existingValue instanceof String) {
+            throw new IllegalArgumentException("Cannot merge complex element into a simple element: " + key);
+        }
+        else {
+            throw unknownValueType(key, yamlValue);
+        }
+    }
+
+    private static boolean isMergeable(Object yamlValue) {
+        return yamlValue instanceof Map || yamlValue instanceof List || isScalar(yamlValue);
     }
 
     private static boolean isScalar(Object value) {
