@@ -80,14 +80,19 @@ The configuration is drop-in compatible with `cd.connect.maven:merge-yaml-plugin
 
 ### Parameters
 
-|     Parameter     |  Default   |                                                     Description                                                     |
-|-------------------|------------|---------------------------------------------------------------------------------------------------------------------|
-| `files`           | required   | YAML files to merge, in order                                                                                       |
-| `finalYaml`       | required   | Output file                                                                                                         |
-| `flowStyle`       | `AUTO`     | SnakeYAML flow style: `AUTO`, `BLOCK` or `FLOW`                                                                     |
-| `varSubstitution` | `MUSTACHE` | `MUSTACHE` substitutes environment variables (Mustache) into each file before parsing; `NONE` disables substitution |
-| `indentSize`      | ignored    | Accepted for configuration compatibility; not applied (same as original)                                            |
-| `lineLength`      | ignored    | Accepted for configuration compatibility; not applied (same as original)                                            |
+|       Parameter        |  Default   |                                                                                      Description                                                                                      |
+|------------------------|------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Parameter              | Default    | Description                                                                                                                                                                           |
+| ---                    | ---        | ---                                                                                                                                                                                   |
+| `files`                | required   | YAML files to merge, in order                                                                                                                                                         |
+| `finalYaml`            | required   | Output file                                                                                                                                                                           |
+| `flowStyle`            | `AUTO`     | SnakeYAML flow style: `AUTO`, `BLOCK` or `FLOW`                                                                                                                                       |
+| `varSubstitution`      | `MUSTACHE` | `MUSTACHE` substitutes variables into each file before parsing; `NONE` disables substitution                                                                                          |
+| `varSubstitutionScope` | `ENV`      | `ENV` uses environment variables; `ALL` also exposes JVM system properties and Maven project properties (`project.*`, POM `<properties>`); precedence: project > system > environment |
+| `escapeHtml`           | `true`     | For `MUSTACHE`: `false` disables HTML escaping of `{{VAR}}` values                                                                                                                    |
+| `skip`                 | `false`    | Skips the merge execution completely (useful via `-Dmerge-yaml.skip=true`)                                                                                                            |
+| `indentSize`           | `0`        | Indentation applied to `DumperOptions` when > 0; `0` keeps SnakeYAML default                                                                                                          |
+| `lineLength`           | `0`        | Line width applied to `DumperOptions` when > 0; `0` keeps SnakeYAML default                                                                                                           |
 
 ### Merge semantics
 
@@ -113,8 +118,8 @@ The build runs:
 - `maven-invoker-plugin` integration tests under `src/it` (`two-files`,
   `two-files-flow`, `two-files-varsubstitution-none`, `merge-semantics`,
   `flow-style-block`, `mustache-substitution`, `errors-list-vs-non-list`,
-  `errors-map-into-scalar`, `errors-unsafe-tag`); Invoker reports are written to
-  `target/invoker-reports`.
+  `errors-map-into-scalar`, `errors-unsafe-tag`, `config-options`); Invoker reports are
+  written to `target/invoker-reports`.
 - `./mvnw site` generates the Maven site including plugin documentation
   (`target/site/plugin-info.html`).
 

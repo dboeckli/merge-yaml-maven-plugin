@@ -1,0 +1,3 @@
+wrapper:
+  custom: "{{custom.value}}"
+  version: "{{project.version}}"

@@ -109,9 +109,12 @@
       <tr><td><code>files</code></td><td>required</td><td>YAML files to merge, in order</td></tr>
       <tr><td><code>finalYaml</code></td><td>required</td><td>Output file</td></tr>
       <tr><td><code>flowStyle</code></td><td><code>AUTO</code></td><td>SnakeYAML flow style: <code>AUTO</code>, <code>BLOCK</code> or <code>FLOW</code></td></tr>
-      <tr><td><code>varSubstitution</code></td><td><code>MUSTACHE</code></td><td><code>MUSTACHE</code> substitutes environment variables into each file before parsing; <code>NONE</code> disables substitution</td></tr>
-      <tr><td><code>indentSize</code></td><td>ignored</td><td>Accepted for configuration compatibility; not applied (same as original)</td></tr>
-      <tr><td><code>lineLength</code></td><td>ignored</td><td>Accepted for configuration compatibility; not applied (same as original)</td></tr>
+      <tr><td><code>varSubstitution</code></td><td><code>MUSTACHE</code></td><td><code>MUSTACHE</code> substitutes variables into each file before parsing; <code>NONE</code> disables substitution</td></tr>
+      <tr><td><code>varSubstitutionScope</code></td><td><code>ENV</code></td><td><code>ENV</code> uses environment variables; <code>ALL</code> also exposes JVM system properties and Maven project properties (<code>project.*</code>, POM <code>&lt;properties&gt;</code>); precedence: project &gt; system &gt; environment</td></tr>
+      <tr><td><code>escapeHtml</code></td><td><code>true</code></td><td>For <code>MUSTACHE</code>: <code>false</code> disables HTML escaping of <code>{{VAR}}</code> values</td></tr>
+      <tr><td><code>skip</code></td><td><code>false</code></td><td>Skips the merge execution completely (useful via <code>-Dmerge-yaml.skip=true</code>)</td></tr>
+      <tr><td><code>indentSize</code></td><td><code>0</code></td><td>Indentation applied to <code>DumperOptions</code> when &gt; 0; <code>0</code> keeps SnakeYAML default</td></tr>
+      <tr><td><code>lineLength</code></td><td><code>0</code></td><td>Line width applied to <code>DumperOptions</code> when &gt; 0; <code>0</code> keeps SnakeYAML default</td></tr>
     </tbody>
   </table>
 
