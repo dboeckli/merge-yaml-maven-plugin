@@ -23,7 +23,7 @@
       "customType": "regex",
       "datasourceTemplate": "custom.custom_java",
       "depNameTemplate": "java",
-      "managerFilePatterns": ["/^\\.github\\/workflows\\/maven-build\\.ya?ml$/"],
+      "managerFilePatterns": ["/^\\.github\\/workflows\\/(maven-build|release)\\.ya?ml$/"],
       "matchStrings": ["  JAVA_VERSION:[\\t ]*(?<currentValue>\\d+)"],
       "autoReplaceStringTemplate": "  JAVA_VERSION: {{{newValue}}}"
     }
