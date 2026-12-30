@@ -97,6 +97,8 @@ The configuration is drop-in compatible with `cd.connect.maven:merge-yaml-plugin
 - Lists cannot be merged with non-lists, and a map cannot be merged into a scalar
   (the build fails with an `IllegalArgumentException`).
 - Files are read and written as UTF-8.
+- YAML inputs are loaded with SnakeYAML `SafeConstructor`; custom/global tags
+  (e.g. `!!java.net.URL`) are rejected and fail the build.
 
 ## Build
 
@@ -111,7 +113,8 @@ The build runs:
 - `maven-invoker-plugin` integration tests under `src/it` (`two-files`,
   `two-files-flow`, `two-files-varsubstitution-none`, `merge-semantics`,
   `flow-style-block`, `mustache-substitution`, `errors-list-vs-non-list`,
-  `errors-map-into-scalar`); Invoker reports are written to `target/invoker-reports`.
+  `errors-map-into-scalar`, `errors-unsafe-tag`); Invoker reports are written to
+  `target/invoker-reports`.
 - `./mvnw site` generates the Maven site including plugin documentation
   (`target/site/plugin-info.html`).
 

@@ -23,5 +23,6 @@ Single-module Maven plugin (`packaging: maven-plugin`, Java 17 release). Goal pr
 - `flowStyle` is `DumperOptions.FlowStyle` (`AUTO`/`BLOCK`/`FLOW`), applied to both `Yaml` load and dump options.
 - `indentSize` and `lineLength` are accepted parameters but intentionally ignored (compatibility).
 - Merge semantics: recursive map merge, list append, later scalar overrides earlier; list/non-list or map/scalar conflicts throw `IllegalArgumentException`. `null` values are kept.
+- YAML inputs are loaded with SnakeYAML `SafeConstructor` and safe `LoaderOptions` defaults; custom/global tags are rejected.
 - Merge result uses `LinkedHashMap` and is written UTF-8 via `FileUtils.write`; expected YAML output depends on key insertion order.
 - No `docs/agents/*` or other repo instruction config exists; don't invent one.
