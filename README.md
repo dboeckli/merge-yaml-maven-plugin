@@ -101,7 +101,9 @@ The build runs:
 - JUnit 6 unit tests (`YamlMergerTest`, `MergeYamlMojoTest`) via Maven Surefire,
   producing JUnit XML reports in `target/surefire-reports`.
 - `maven-invoker-plugin` integration tests under `src/it` (`two-files`,
-  `two-files-flow`, `two-files-varsubstitution-none`).
+  `two-files-flow`, `two-files-varsubstitution-none`, `merge-semantics`,
+  `flow-style-block`, `mustache-substitution`, `errors-list-vs-non-list`,
+  `errors-map-into-scalar`).
 
 ## CI
 
