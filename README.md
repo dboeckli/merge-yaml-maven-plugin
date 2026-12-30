@@ -4,7 +4,7 @@
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.dboeckli/merge-yaml-maven-plugin)](https://central.sonatype.com/artifact/io.github.dboeckli/merge-yaml-maven-plugin)
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=dboeckli_merge-yaml-maven-plugin&metric=alert_status)](https://sonarcloud.io/project/overview?id=dboeckli_merge-yaml-maven-plugin)
 
-**Docs:** <https://dboeckli.github.io/merge-yaml-maven-plugin/> · **Renovate:** <https://github.com/dboeckli/merge-yaml-maven-plugin/issues/4>
+**Docs:** <https://dboeckli.github.io/merge-yaml-maven-plugin/> · **Plugin Docs:** <https://dboeckli.github.io/merge-yaml-maven-plugin/plugin-info.html> · **Renovate:** <https://github.com/dboeckli/merge-yaml-maven-plugin/issues/4>
 
 Maintained, standalone replacement for the unmaintained Maven plugin
 `cd.connect.maven:merge-yaml-plugin` (`1.4`). Merges multiple YAML files into a
@@ -112,6 +112,8 @@ The build runs:
   `two-files-flow`, `two-files-varsubstitution-none`, `merge-semantics`,
   `flow-style-block`, `mustache-substitution`, `errors-list-vs-non-list`,
   `errors-map-into-scalar`); Invoker reports are written to `target/invoker-reports`.
+- `./mvnw site` generates the Maven site including plugin documentation
+  (`target/site/plugin-info.html`).
 
 ## CI
 

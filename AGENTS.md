@@ -9,6 +9,7 @@ Single-module Maven plugin (`packaging: maven-plugin`, Java 17 release). Goal pr
 - Single unit test: `./mvnw test -Dtest=YamlMergerTest#mergesMapsRecursivelyAndOverridesScalars`.
 - Single IT: `./mvnw verify -Dinvoker.test=<it-dir-name>` (e.g. `two-files-flow`). ITs install the plugin into `target/local-repo` and run projects under `src/it/` using `src/it/settings.xml`.
 - Release to Maven Central: `./mvnw -B -Pcentral release:prepare release:perform` (CI via `release.yml`; profile `central` adds GPG signing, sources/Javadoc JARs and the Central publishing plugin).
+- Plugin docs: `./mvnw site` (generates `target/site/plugin-info.html` via `maven-plugin-report-plugin`; `pages.yml` deploys `target/site` + static `docs/`).
 - Local builds don't need `.github/workflows/maven-settings.xml`; CI passes it via `MAVEN_ARGS` and builds with Java 25.
 
 ## Testing
