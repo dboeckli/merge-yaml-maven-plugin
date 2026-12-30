@@ -36,6 +36,8 @@ import org.yaml.snakeyaml.Yaml;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,7 +51,16 @@ public class MergeYamlMojo extends AbstractMojo {
     String finalYaml;
 
     @Parameter(name = "files", required = true, property = "merge-yaml.files")
-    List<File> files;
+    List<String> files;
+
+    @Parameter(name = "baseDir", property = "merge-yaml.baseDir", defaultValue = "${project.basedir}")
+    File baseDir;
+
+    @Parameter(name = "check", property = "merge-yaml.check", defaultValue = "false")
+    boolean check;
+
+    @Parameter(name = "logFiles", property = "merge-yaml.logFiles", defaultValue = "false")
+    boolean logFiles;
 
     @Parameter(name = "flowStyle", property = "merge-yaml.flowStyle", defaultValue = "AUTO")
     DumperOptions.FlowStyle flowStyle;
@@ -89,9 +100,18 @@ public class MergeYamlMojo extends AbstractMojo {
         }
 
         Map<String, Object> scope = buildScope(System.getenv(), System.getProperties(), project, varSubstitutionScope);
+        File effectiveBaseDir = effectiveBaseDir();
 
         try {
-            Map<String, Object> merged = YamlMerger.merge(files, scope, varSubstitution, flowStyle, escapeHtml);
+            List<File> resolvedFiles = YamlFileResolver.resolve(files, effectiveBaseDir);
+            if (logFiles) {
+                for (int i = 0; i < resolvedFiles.size(); i++) {
+                    getLog().info(
+                            "Merging YAML file " + (i + 1) + "/" + resolvedFiles.size() + ": " + resolvedFiles.get(i));
+                }
+            }
+
+            Map<String, Object> merged = YamlMerger.merge(resolvedFiles, scope, varSubstitution, flowStyle, escapeHtml);
 
             DumperOptions opts = new DumperOptions();
             opts.setDefaultFlowStyle(flowStyle);
@@ -103,13 +123,47 @@ public class MergeYamlMojo extends AbstractMojo {
             }
             String output = new Yaml(opts).dump(merged);
 
-            FileUtils.write(new File(finalYaml), output, StandardCharsets.UTF_8);
-
-            getLog().debug("Written " + finalYaml);
+            File outputFile = resolveOutputFile(effectiveBaseDir);
+            if (check) {
+                checkOutput(outputFile, output);
+            }
+            else {
+                FileUtils.write(outputFile, output, StandardCharsets.UTF_8);
+                getLog().debug("Written " + finalYaml);
+            }
         }
         catch (IOException e) {
             throw new MojoFailureException("Unable to merge yaml", e);
         }
+    }
+
+    private void checkOutput(File outputFile, String output) throws MojoFailureException, IOException {
+        if (!outputFile.isFile()) {
+            throw new MojoFailureException("Check failed: " + finalYaml + " does not exist");
+        }
+        byte[] existing = Files.readAllBytes(outputFile.toPath());
+        if (!Arrays.equals(existing, output.getBytes(StandardCharsets.UTF_8))) {
+            throw new MojoFailureException("Check failed: " + finalYaml + " is out of date");
+        }
+        getLog().info("YAML output is up to date: " + finalYaml);
+    }
+
+    private File effectiveBaseDir() {
+        if (baseDir != null) {
+            return baseDir;
+        }
+        if (project != null && project.getBasedir() != null) {
+            return project.getBasedir();
+        }
+        return new File(".");
+    }
+
+    private File resolveOutputFile(File effectiveBaseDir) {
+        File outputFile = new File(finalYaml);
+        if (outputFile.isAbsolute()) {
+            return outputFile;
+        }
+        return new File(effectiveBaseDir, finalYaml);
     }
 
     static Map<String, Object> buildScope(Map<String, String> env, Properties systemProperties, MavenProject project,

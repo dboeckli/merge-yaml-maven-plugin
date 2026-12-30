@@ -80,19 +80,49 @@ The configuration is drop-in compatible with `cd.connect.maven:merge-yaml-plugin
 
 ### Parameters
 
-|       Parameter        |  Default   |                                                                                      Description                                                                                      |
-|------------------------|------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Parameter              | Default    | Description                                                                                                                                                                           |
-| ---                    | ---        | ---                                                                                                                                                                                   |
-| `files`                | required   | YAML files to merge, in order                                                                                                                                                         |
-| `finalYaml`            | required   | Output file                                                                                                                                                                           |
-| `flowStyle`            | `AUTO`     | SnakeYAML flow style: `AUTO`, `BLOCK` or `FLOW`                                                                                                                                       |
-| `varSubstitution`      | `MUSTACHE` | `MUSTACHE` substitutes variables into each file before parsing; `NONE` disables substitution                                                                                          |
-| `varSubstitutionScope` | `ENV`      | `ENV` uses environment variables; `ALL` also exposes JVM system properties and Maven project properties (`project.*`, POM `<properties>`); precedence: project > system > environment |
-| `escapeHtml`           | `true`     | For `MUSTACHE`: `false` disables HTML escaping of `{{VAR}}` values                                                                                                                    |
-| `skip`                 | `false`    | Skips the merge execution completely (useful via `-Dmerge-yaml.skip=true`)                                                                                                            |
-| `indentSize`           | `0`        | Indentation applied to `DumperOptions` when > 0; `0` keeps SnakeYAML default                                                                                                          |
-| `lineLength`           | `0`        | Line width applied to `DumperOptions` when > 0; `0` keeps SnakeYAML default                                                                                                           |
+|       Parameter        |       Default        |                                                                                      Description                                                                                      |
+|------------------------|----------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Parameter              | Default              | Description                                                                                                                                                                           |
+| ---                    | ---                  | ---                                                                                                                                                                                   |
+| `files`                | required             | YAML files, globs or directories to merge, in declaration order (see [File resolution](#file-resolution))                                                                             |
+| `baseDir`              | `${project.basedir}` | Base directory used to resolve relative `files` entries and `finalYaml`; absolute paths are unchanged                                                                                 |
+| `check`                | `false`              | Check mode: compute the result and fail if `finalYaml` is missing or differs, without writing it                                                                                      |
+| `logFiles`             | `false`              | Logs the resolved input files in merge order at `INFO` level                                                                                                                          |
+| `finalYaml`            | required             | Output file (relative paths resolved against `baseDir`)                                                                                                                               |
+| `flowStyle`            | `AUTO`               | SnakeYAML flow style: `AUTO`, `BLOCK` or `FLOW`                                                                                                                                       |
+| `varSubstitution`      | `MUSTACHE`           | `MUSTACHE` substitutes variables into each file before parsing; `NONE` disables substitution                                                                                          |
+| `varSubstitutionScope` | `ENV`                | `ENV` uses environment variables; `ALL` also exposes JVM system properties and Maven project properties (`project.*`, POM `<properties>`); precedence: project > system > environment |
+| `escapeHtml`           | `true`               | For `MUSTACHE`: `false` disables HTML escaping of `{{VAR}}` values                                                                                                                    |
+| `skip`                 | `false`              | Skips the merge execution completely (useful via `-Dmerge-yaml.skip=true`)                                                                                                            |
+| `indentSize`           | `0`                  | Indentation applied to `DumperOptions` when > 0; `0` keeps SnakeYAML default                                                                                                          |
+| `lineLength`           | `0`                  | Line width applied to `DumperOptions` when > 0; `0` keeps SnakeYAML default                                                                                                           |
+
+### File resolution
+
+- `files` entries are processed in declaration order. Each entry is either a
+  literal file, a glob, or an existing directory:
+  - Literal files are used as-is (missing files fail the build as before).
+  - Globs use `java.nio.file` glob syntax (`*`, `?`, `[...]`, `{...}`, `**`)
+    and are matched relative to `baseDir` (absolute patterns stay absolute).
+  - Directories are expanded **recursively** to all `*.yaml` and `*.yml` files.
+- Each glob or directory expands to files sorted by their `/`-normalized path
+  relative to `baseDir` (case-sensitive lexicographic order).
+- Resolved files are deduplicated: a file matched by multiple entries is merged
+  once, at its first occurrence.
+- A glob that matches nothing, or a directory containing no YAML files, fails
+  the build with a clear message.
+- `finalYaml` is resolved against `baseDir` when relative.
+
+### Check mode
+
+With `check=true` the computed YAML is compared byte-for-byte (UTF-8) against
+`finalYaml`:
+
+- Identical: build succeeds, nothing is written.
+- Different: build fails with `Check failed: <finalYaml> is out of date`.
+- Missing: build fails with `Check failed: <finalYaml> does not exist`.
+
+`skip=true` takes precedence over `check`.
 
 ### Merge semantics
 
@@ -118,7 +148,8 @@ The build runs:
 - `maven-invoker-plugin` integration tests under `src/it` (`two-files`,
   `two-files-flow`, `two-files-varsubstitution-none`, `merge-semantics`,
   `flow-style-block`, `mustache-substitution`, `errors-list-vs-non-list`,
-  `errors-map-into-scalar`, `errors-unsafe-tag`, `config-options`); Invoker reports are
+  `errors-map-into-scalar`, `errors-unsafe-tag`, `config-options`, `globs`,
+  `base-dir`, `check-mode`, `errors-check-mismatch`, `errors-no-match-glob`); Invoker reports are
   written to `target/invoker-reports`.
 - `./mvnw site` generates the Maven site including plugin documentation
   (`target/site/plugin-info.html`).

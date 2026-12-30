@@ -51,7 +51,7 @@ class MergeYamlMojoTest {
 
         MergeYamlMojo mojo = new MergeYamlMojo();
         mojo.finalYaml = output.toString();
-        mojo.files = List.of(first.toFile(), second.toFile());
+        mojo.files = List.of(first.toString(), second.toString());
         mojo.flowStyle = DumperOptions.FlowStyle.BLOCK;
         mojo.varSubstitution = "NONE";
 
@@ -71,7 +71,7 @@ class MergeYamlMojoTest {
 
         MergeYamlMojo mojo = new MergeYamlMojo();
         mojo.finalYaml = tempDir.toString();
-        mojo.files = List.of(input.toFile());
+        mojo.files = List.of(input.toString());
         mojo.flowStyle = DumperOptions.FlowStyle.AUTO;
         mojo.varSubstitution = "NONE";
 
@@ -88,7 +88,7 @@ class MergeYamlMojoTest {
         MergeYamlMojo mojo = new MergeYamlMojo();
         mojo.skip = true;
         mojo.finalYaml = output.toString();
-        mojo.files = List.of(tempDir.resolve("missing.yaml").toFile());
+        mojo.files = List.of(tempDir.resolve("missing.yaml").toString());
 
         mojo.execute();
 
@@ -204,10 +204,140 @@ class MergeYamlMojoTest {
         assertTrue(error.getMessage().contains("Unsupported varSubstitutionScope: UNKNOWN"));
     }
 
+    @Test
+    void expandsGlobsInDeclarationOrderWithDeterministicSorting() throws Exception {
+        Path yamlDir = tempDir.resolve("yaml");
+        Files.createDirectories(yamlDir);
+        Files.writeString(yamlDir.resolve("b.yaml"), "b: 1\n");
+        Files.writeString(yamlDir.resolve("a.yaml"), "a: 1\n");
+        Path extra = tempDir.resolve("extra.yaml");
+        Files.writeString(extra, "extra: 1\n");
+        Path output = tempDir.resolve("out.yaml");
+
+        MergeYamlMojo mojo = baseMojo(extra, output);
+        mojo.baseDir = tempDir.toFile();
+        mojo.files = List.of("yaml/*.yaml", "extra.yaml");
+
+        mojo.execute();
+
+        Map<String, Object> parsed = new Yaml().load(Files.readString(output));
+        assertEquals(List.of("a", "b", "extra"), List.copyOf(parsed.keySet()));
+    }
+
+    @Test
+    void expandsDirectoriesRecursivelyForYamlAndYml() throws Exception {
+        Path yamlDir = tempDir.resolve("yaml");
+        Path subDir = yamlDir.resolve("sub");
+        Files.createDirectories(subDir);
+        Files.writeString(yamlDir.resolve("a.yaml"), "a: 1\n");
+        Files.writeString(subDir.resolve("b.yml"), "b: 1\n");
+        Files.writeString(subDir.resolve("c.yaml"), "c: 1\n");
+        Files.writeString(yamlDir.resolve("ignore.txt"), "ignored");
+        Path output = tempDir.resolve("out.yaml");
+
+        MergeYamlMojo mojo = baseMojo(output, output);
+        mojo.baseDir = tempDir.toFile();
+        mojo.files = List.of("yaml");
+
+        mojo.execute();
+
+        Map<String, Object> parsed = new Yaml().load(Files.readString(output));
+        assertEquals(List.of("a", "b", "c"), List.copyOf(parsed.keySet()));
+    }
+
+    @Test
+    void resolvesRelativeInputsAndOutputAgainstBaseDir() throws Exception {
+        Path base = tempDir.resolve("base");
+        Path yaml = base.resolve("yaml/a.yaml");
+        Files.createDirectories(yaml.getParent());
+        Files.writeString(yaml, "foo: bar\n");
+
+        MergeYamlMojo mojo = new MergeYamlMojo();
+        mojo.baseDir = base.toFile();
+        mojo.finalYaml = "result.yaml";
+        mojo.files = List.of("yaml/a.yaml");
+        mojo.flowStyle = DumperOptions.FlowStyle.BLOCK;
+        mojo.varSubstitution = "NONE";
+
+        mojo.execute();
+
+        assertEquals("foo: bar\n", Files.readString(base.resolve("result.yaml")));
+    }
+
+    @Test
+    void deduplicatesResolvedFilesKeepingFirstOccurrence() throws Exception {
+        Path yaml = tempDir.resolve("yaml/a.yaml");
+        Files.createDirectories(yaml.getParent());
+        Files.writeString(yaml, "items:\n  - one\n");
+        Path output = tempDir.resolve("out.yaml");
+
+        MergeYamlMojo mojo = baseMojo(yaml, output);
+        mojo.baseDir = tempDir.toFile();
+        mojo.files = List.of("yaml/a.yaml", "yaml/*.yaml");
+
+        mojo.execute();
+
+        Map<String, Object> parsed = new Yaml().load(Files.readString(output));
+        @SuppressWarnings("unchecked")
+        List<Object> items = (List<Object>) parsed.get("items");
+        assertEquals(List.of("one"), items);
+    }
+
+    @Test
+    void failsOnNonMatchingGlobAndEmptyDirectory() throws Exception {
+        MergeYamlMojo globMojo = new MergeYamlMojo();
+        globMojo.baseDir = tempDir.toFile();
+        globMojo.finalYaml = tempDir.resolve("out.yaml").toString();
+        globMojo.files = List.of("yaml/*.missing");
+        globMojo.varSubstitution = "NONE";
+        IllegalArgumentException globError = assertThrows(IllegalArgumentException.class, globMojo::execute);
+        assertEquals("No files matched pattern: yaml/*.missing", globError.getMessage());
+
+        Path emptyDir = tempDir.resolve("empty");
+        Files.createDirectories(emptyDir);
+        MergeYamlMojo dirMojo = new MergeYamlMojo();
+        dirMojo.baseDir = tempDir.toFile();
+        dirMojo.finalYaml = tempDir.resolve("out.yaml").toString();
+        dirMojo.files = List.of("empty");
+        dirMojo.varSubstitution = "NONE";
+        IllegalArgumentException dirError = assertThrows(IllegalArgumentException.class, dirMojo::execute);
+        assertEquals("No YAML files found in directory: empty", dirError.getMessage());
+        assertFalse(Files.exists(tempDir.resolve("out.yaml")));
+    }
+
+    @Test
+    void checkModeFailsWhenOutputMissingOrOutdatedAndNeverWrites() throws Exception {
+        Path input = tempDir.resolve("input.yaml");
+        Files.writeString(input, "foo: bar\n");
+        Path output = tempDir.resolve("out.yaml");
+
+        MergeYamlMojo missingMojo = baseMojo(input, output);
+        missingMojo.check = true;
+        MojoFailureException missing = assertThrows(MojoFailureException.class, missingMojo::execute);
+        assertEquals("Check failed: " + output + " does not exist", missing.getMessage());
+        assertFalse(Files.exists(output));
+
+        MergeYamlMojo writeMojo = baseMojo(input, output);
+        writeMojo.execute();
+        String written = Files.readString(output);
+
+        MergeYamlMojo upToDateMojo = baseMojo(input, output);
+        upToDateMojo.check = true;
+        upToDateMojo.execute();
+        assertEquals(written, Files.readString(output));
+
+        Files.writeString(output, "foo: other\n");
+        MergeYamlMojo outdatedMojo = baseMojo(input, output);
+        outdatedMojo.check = true;
+        MojoFailureException outdated = assertThrows(MojoFailureException.class, outdatedMojo::execute);
+        assertEquals("Check failed: " + output + " is out of date", outdated.getMessage());
+        assertEquals("foo: other\n", Files.readString(output));
+    }
+
     private MergeYamlMojo baseMojo(Path input, Path output) {
         MergeYamlMojo mojo = new MergeYamlMojo();
         mojo.finalYaml = output.toString();
-        mojo.files = List.of(input.toFile());
+        mojo.files = List.of(input.toString());
         mojo.flowStyle = DumperOptions.FlowStyle.BLOCK;
         mojo.varSubstitution = "NONE";
         return mojo;
