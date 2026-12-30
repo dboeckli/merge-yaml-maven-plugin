@@ -31,7 +31,7 @@
 
   <scm>
     <connection>scm:git:https://github.com/dboeckli/merge-yaml-maven-plugin.git</connection>
-    <developerConnection>scm:git:git@github.com:dboeckli/merge-yaml-maven-plugin.git</developerConnection>
+    <developerConnection>scm:git:https://github.com/dboeckli/merge-yaml-maven-plugin.git</developerConnection>
     <tag>HEAD</tag>
     <url>https://github.com/dboeckli/merge-yaml-maven-plugin</url>
   </scm>
@@ -319,7 +319,6 @@
             <artifactId>maven-gpg-plugin</artifactId>
             <version>${maven-gpg-plugin.version}</version>
             <configuration>
-              <passphrase>${env.MAVEN_GPG_PASSPHRASE}</passphrase>
               <gpgArguments>
                 <arg>--pinentry-mode</arg>
                 <arg>loopback</arg>
