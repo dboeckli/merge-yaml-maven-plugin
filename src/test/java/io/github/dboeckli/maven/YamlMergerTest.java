@@ -18,6 +18,7 @@ package io.github.dboeckli.maven;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.yaml.snakeyaml.DumperOptions;
+import org.yaml.snakeyaml.error.YAMLException;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -133,6 +134,33 @@ class YamlMergerTest {
         Map<String, Object> result = YamlMerger.merge(List.of(file), scope, "NONE", DumperOptions.FlowStyle.AUTO);
 
         assertEquals("{{MY_VAR}}", result.get("value"));
+    }
+
+    @Test
+    void resolvesAnchorsAndAliasesWithinDefaultLimits() throws Exception {
+        File file = yaml("anchors.yaml", """
+                base: &base
+                  value: shared
+                copy: *base
+                """);
+
+        Map<String, Object> result = merge("NONE", file);
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> base = (Map<String, Object>) result.get("base");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> copy = (Map<String, Object>) result.get("copy");
+        assertEquals("shared", base.get("value"));
+        assertEquals("shared", copy.get("value"));
+    }
+
+    @Test
+    void rejectsUnsafeGlobalTags() throws Exception {
+        File file = yaml("unsafe.yaml", "value: !!java.net.URL [\"https://example.com\"]\n");
+
+        YAMLException error = assertThrows(YAMLException.class, () -> merge("NONE", file));
+
+        assertTrue(error.getMessage().contains("java.net.URL"));
     }
 
     @Test

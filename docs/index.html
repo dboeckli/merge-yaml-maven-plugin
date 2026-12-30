@@ -123,6 +123,7 @@
     <li>Lists cannot be merged with non-lists, and a map cannot be merged into a scalar
       (the build fails with an <code>IllegalArgumentException</code>).</li>
     <li>Files are read and written as UTF-8.</li>
+    <li>YAML inputs are loaded with SnakeYAML <code>SafeConstructor</code>; custom/global tags are rejected.</li>
   </ul>
 
   <h2>Origin &amp; license</h2>

@@ -24,7 +24,10 @@ package io.github.dboeckli.maven;
 import com.samskivert.mustache.Mustache;
 import org.apache.commons.io.IOUtils;
 import org.yaml.snakeyaml.DumperOptions;
+import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
+import org.yaml.snakeyaml.representer.Representer;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -52,7 +55,8 @@ final class YamlMerger {
             DumperOptions.FlowStyle flowStyle) throws IOException {
         DumperOptions opts = new DumperOptions();
         opts.setDefaultFlowStyle(flowStyle);
-        Yaml yaml = new Yaml(opts);
+        LoaderOptions loaderOptions = new LoaderOptions();
+        Yaml yaml = new Yaml(new SafeConstructor(loaderOptions), new Representer(opts), opts, loaderOptions);
 
         Map<String, Object> mergedResult = new LinkedHashMap<String, Object>();
         for (File file : files) {
