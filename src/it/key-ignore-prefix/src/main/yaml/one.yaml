@@ -1,0 +1,9 @@
+keep: one
+_helper:
+  a: 1
+nested:
+  _internal: drop
+  value: old
+items:
+  - _secret: drop
+    name: first

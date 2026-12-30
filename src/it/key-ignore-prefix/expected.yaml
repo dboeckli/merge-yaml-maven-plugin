@@ -1,0 +1,6 @@
+keep: two
+nested:
+  value: new
+items:
+- name: first
+- name: second

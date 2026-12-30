@@ -1,0 +1,4 @@
+value: present
+nested:
+  keep: one
+  remove: one

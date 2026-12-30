@@ -23,11 +23,13 @@ import org.yaml.snakeyaml.error.YAMLException;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -45,6 +47,10 @@ class YamlMergerTest {
 
     private Map<String, Object> merge(String varSubstitution, File... files) throws Exception {
         return YamlMerger.merge(List.of(files), new HashMap<>(), varSubstitution, DumperOptions.FlowStyle.AUTO, true);
+    }
+
+    private Map<String, Object> merge(MergeOptions options, File... files) throws Exception {
+        return YamlMerger.merge(List.of(files), new HashMap<>(), "NONE", DumperOptions.FlowStyle.AUTO, true, options);
     }
 
     @Test
@@ -267,6 +273,242 @@ class YamlMergerTest {
 
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> merge("NONE", file));
         assertTrue(error.getMessage().startsWith("Cannot merge element of unknown type: foo: "));
+    }
+
+    @Test
+    void replacesListsWithReplaceStrategy() throws Exception {
+        File first = yaml("first.yaml", """
+                items:
+                  - a
+                  - b
+                nested:
+                  items:
+                    - x
+                """);
+        File second = yaml("second.yaml", """
+                items:
+                  - c
+                nested:
+                  items:
+                    - y
+                """);
+
+        Map<String, Object> result = merge(
+                new MergeOptions(MergeOptions.ListMergeStrategy.REPLACE, MergeOptions.NullHandling.KEEP, ""), first,
+                second);
+
+        assertEquals(List.of("c"), result.get("items"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> nested = (Map<String, Object>) result.get("nested");
+        assertEquals(List.of("y"), nested.get("items"));
+    }
+
+    @Test
+    void prependsListsWithPrependStrategy() throws Exception {
+        File first = yaml("first.yaml", """
+                items:
+                  - a
+                  - b
+                nested:
+                  items:
+                    - x
+                """);
+        File second = yaml("second.yaml", """
+                items:
+                  - c
+                  - d
+                nested:
+                  items:
+                    - y
+                """);
+
+        Map<String, Object> result = merge(
+                new MergeOptions(MergeOptions.ListMergeStrategy.PREPEND, MergeOptions.NullHandling.KEEP, ""), first,
+                second);
+
+        assertEquals(List.of("c", "d", "a", "b"), result.get("items"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> nested = (Map<String, Object>) result.get("nested");
+        assertEquals(List.of("y", "x"), nested.get("items"));
+    }
+
+    @Test
+    void deduplicatesListsWithUniqueStrategyKeepingFirstOccurrence() throws Exception {
+        File first = yaml("first.yaml", """
+                items:
+                  - a
+                  - b
+                  - a
+                  - key: one
+                    value: 1
+                  - [1, 2]
+                nested:
+                  items:
+                    - x
+                    - x
+                """);
+        File second = yaml("second.yaml", """
+                items:
+                  - b
+                  - c
+                  - key: one
+                    value: 1
+                  - [1, 2]
+                  - [1, 3]
+                nested:
+                  items:
+                    - y
+                    - x
+                """);
+
+        Map<String, Object> result = merge(
+                new MergeOptions(MergeOptions.ListMergeStrategy.UNIQUE, MergeOptions.NullHandling.KEEP, ""), first,
+                second);
+
+        assertEquals(List.of("a", "b", Map.of("key", "one", "value", 1), List.of(1, 2), "c", List.of(1, 3)),
+                result.get("items"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> nested = (Map<String, Object>) result.get("nested");
+        assertEquals(List.of("x", "y"), nested.get("items"));
+    }
+
+    @Test
+    void keepsTypeConflictErrorsForReplacementStrategy() throws Exception {
+        File first = yaml("first.yaml", "items: scalar\n");
+        File second = yaml("second.yaml", "items:\n  - a\n");
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> merge(
+                        new MergeOptions(MergeOptions.ListMergeStrategy.REPLACE, MergeOptions.NullHandling.KEEP, ""),
+                        first, second));
+        assertEquals("Cannot merge a list with a non-list: items", error.getMessage());
+    }
+
+    @Test
+    void skipsNullEntriesWithSkipStrategy() throws Exception {
+        File first = yaml("first.yaml", """
+                value: present
+                nested:
+                  keep: one
+                  remove: one
+                """);
+        File second = yaml("second.yaml", """
+                value: null
+                added: null
+                items:
+                  - a
+                  - null
+                nested:
+                  keep: two
+                  remove: null
+                """);
+
+        Map<String, Object> result = merge(
+                new MergeOptions(MergeOptions.ListMergeStrategy.APPEND, MergeOptions.NullHandling.SKIP, ""), first,
+                second);
+
+        assertEquals("present", result.get("value"));
+        assertFalse(result.containsKey("added"));
+        assertEquals(Arrays.asList("a", null), result.get("items"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> nested = (Map<String, Object>) result.get("nested");
+        assertEquals("two", nested.get("keep"));
+        assertEquals("one", nested.get("remove"));
+    }
+
+    @Test
+    void removesKeysWithRemoveNullStrategy() throws Exception {
+        File first = yaml("first.yaml", """
+                value: present
+                nested:
+                  keep: one
+                  remove: one
+                """);
+        File second = yaml("second.yaml", """
+                value: null
+                added: null
+                items:
+                  - a
+                  - null
+                nested:
+                  keep: two
+                  remove: null
+                """);
+
+        Map<String, Object> result = merge(
+                new MergeOptions(MergeOptions.ListMergeStrategy.APPEND, MergeOptions.NullHandling.REMOVE, ""), first,
+                second);
+
+        assertFalse(result.containsKey("value"));
+        assertFalse(result.containsKey("added"));
+        assertEquals(Arrays.asList("a", null), result.get("items"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> nested = (Map<String, Object>) result.get("nested");
+        assertEquals("two", nested.get("keep"));
+        assertFalse(nested.containsKey("remove"));
+    }
+
+    @Test
+    void keepsNullEntriesByDefault() throws Exception {
+        File first = yaml("first.yaml", "value: present\n");
+        File second = yaml("second.yaml", "value: null\nadded: null\n");
+
+        Map<String, Object> result = merge("NONE", first, second);
+
+        assertTrue(result.containsKey("value"));
+        assertNull(result.get("value"));
+        assertTrue(result.containsKey("added"));
+        assertNull(result.get("added"));
+    }
+
+    @Test
+    void ignoresKeysWithPrefixRecursivelyBeforeMerging() throws Exception {
+        File first = yaml("first.yaml", """
+                keep: one
+                _helper:
+                  a: 1
+                _: drop
+                _Keep: drop
+                items:
+                  - _helper: drop
+                    name: first
+                  - name: second
+                nested:
+                  _internal: drop
+                  value: old
+                """);
+        File second = yaml("second.yaml", """
+                keep: two
+                _helper:
+                  - conflicting-type
+                items:
+                  - name: third
+                nested:
+                  value: new
+                """);
+
+        Map<String, Object> result = merge(
+                new MergeOptions(MergeOptions.ListMergeStrategy.APPEND, MergeOptions.NullHandling.KEEP, "_"), first,
+                second);
+
+        assertEquals("two", result.get("keep"));
+        assertFalse(result.containsKey("_helper"));
+        assertFalse(result.containsKey("_"));
+        assertFalse(result.containsKey("_Keep"));
+        assertEquals(List.of(Map.of("name", "first"), Map.of("name", "second"), Map.of("name", "third")),
+                result.get("items"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> nested = (Map<String, Object>) result.get("nested");
+        assertEquals(Map.of("value", "new"), nested);
+    }
+
+    @Test
+    void keepsPrefixedKeysWhenKeyIgnorePrefixIsEmpty() throws Exception {
+        File file = yaml("file.yaml", "_helper: value\nkeep: value\n");
+
+        Map<String, Object> result = merge("NONE", file);
+
+        assertEquals("value", result.get("_helper"));
     }
 
 }
