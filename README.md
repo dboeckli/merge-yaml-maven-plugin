@@ -125,6 +125,29 @@ GitHub Actions workflow [`pages.yml`](.github/workflows/pages.yml):
 - Deploys the static project page from [`docs/`](docs) to GitHub Pages on push to `main`
   (or manual `workflow_dispatch`): <https://dboeckli.github.io/merge-yaml-maven-plugin/>.
 
+## Release
+
+Snapshots are published to GitHub Packages. Release versions are published to Maven
+Central (`io.github.dboeckli:merge-yaml-maven-plugin`) via the manual GitHub Actions
+workflow [`release.yml`](.github/workflows/release.yml).
+
+Required repository configuration:
+
+- GitHub variable `MAVEN_SONATYPE_USER` and GitHub secret `MAVEN_SONATYPE_TOKEN`
+  (Sonatype Central Portal user token)
+- GitHub secrets `MAVEN_GPG_PRIVATE_KEY` and `MAVEN_GPG_PASSPHRASE`
+- Existing release configuration: `RELEASE_TOKEN`, `CI_USER`, `CI_USER_EMAIL`
+- Verified Sonatype Central Portal namespace `io.github.dboeckli`
+
+Release steps:
+
+1. Ensure `main` has a `-SNAPSHOT` version (e.g. `1.0.0-SNAPSHOT`).
+2. Run the `Maven Release` workflow manually on `main` (`workflow_dispatch`).
+3. The workflow runs `./mvnw -B -Pcentral release:prepare release:perform`: it creates the
+   release commit/tag, attaches sources and Javadoc JARs, signs all artifacts with GPG
+   and publishes the bundle via the Central Portal (`autoPublish=true`, waits for
+   `published`), then commits the next `-SNAPSHOT` version.
+
 ## License
 
 Apache License 2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).

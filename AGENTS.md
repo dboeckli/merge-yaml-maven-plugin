@@ -8,6 +8,7 @@ Single-module Maven plugin (`packaging: maven-plugin`, Java 17 release). Goal pr
 - Formatting is enforced in `validate`: `spring-javaformat-maven-plugin` (`validate` goal, Java via `.springjavaformatconfig` with spaces) and `spotless-maven-plugin` (`check` goal: pom sortPom, markdown flexmark excluding `AGENTS.md`/`CLAUDE.md`, JSON prettier, application YAML prettier, shell shfmt 3.15.0). Fix with `./mvnw spring-javaformat:apply spotless:apply`; check only with `./mvnw validate`.
 - Single unit test: `./mvnw test -Dtest=YamlMergerTest#mergesMapsRecursivelyAndOverridesScalars`.
 - Single IT: `./mvnw verify -Dinvoker.test=<it-dir-name>` (e.g. `two-files-flow`). ITs install the plugin into `target/local-repo` and run projects under `src/it/` using `src/it/settings.xml`.
+- Release to Maven Central: `./mvnw -B -Pcentral release:prepare release:perform` (CI via `release.yml`; profile `central` adds GPG signing, sources/Javadoc JARs and the Central publishing plugin).
 - Local builds don't need `.github/workflows/maven-settings.xml`; CI passes it via `MAVEN_ARGS` and builds with Java 25.
 
 ## Testing
