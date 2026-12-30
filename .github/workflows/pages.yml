@@ -8,10 +8,16 @@ env:
 on:
   push:
     branches: ["main"]
+    tags: ["merge-yaml-maven-plugin-*"]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version to publish (e.g. 1.0.0); empty = latest release tag"
+        required: false
+        type: string
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -27,7 +33,59 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Determine release version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          PREFIX="merge-yaml-maven-plugin-"
+          git fetch --tags --force
+          LATEST_TAG="$(git tag --list "${PREFIX}*" --sort=-v:refname | head -n 1)"
+          if [ -z "${LATEST_TAG}" ]; then
+            echo "::error::No release tags matching ${PREFIX}* found"
+            exit 1
+          fi
+          RELEASE_EVENT="false"
+          if [[ "${GITHUB_REF_TYPE}" == "tag" && "${GITHUB_REF_NAME}" == "${PREFIX}"* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            RELEASE_EVENT="true"
+          elif [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" && -n "${INPUT_VERSION:-}" ]]; then
+            TAG="${PREFIX}${INPUT_VERSION#${PREFIX}}"
+            RELEASE_EVENT="true"
+          else
+            TAG="${LATEST_TAG}"
+          fi
+          if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            echo "::error::Release tag ${TAG} does not exist"
+            exit 1
+          fi
+          VERSION="${TAG#${PREFIX}}"
+          LATEST_VERSION="${LATEST_TAG#${PREFIX}}"
+          IS_LATEST="false"
+          if [[ "${VERSION}" == "${LATEST_VERSION}" ]]; then
+            IS_LATEST="true"
+          fi
+          {
+            echo "tag=${TAG}"
+            echo "version=${VERSION}"
+            echo "latest_version=${LATEST_VERSION}"
+            echo "release_event=${RELEASE_EVENT}"
+            echo "is_latest=${IS_LATEST}"
+          } >>"${GITHUB_OUTPUT}"
+
+      - name: Checkout release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.version.outputs.tag }}
+          path: release-src
+          fetch-depth: 0
 
       - uses: mfinelli/setup-shfmt@3322b7e3451eefe35e3b34bc5f22218f232096f2 # v5.0.0
         with:
@@ -41,13 +99,49 @@ jobs:
           cache: "maven"
 
       - name: Generate Maven site
+        working-directory: release-src
         run: ./mvnw -B site
 
-      - name: Stage GitHub Pages content
+      - name: Prepare gh-pages site storage
+        shell: bash
         run: |
-          mkdir -p _site
-          cp -R target/site/. _site/
-          cp -R docs/. _site/
+          set -euo pipefail
+          git fetch origin refs/heads/gh-pages:refs/remotes/origin/gh-pages 2>/dev/null || true
+          if git show-ref --verify --quiet refs/remotes/origin/gh-pages; then
+            git worktree add --detach _site origin/gh-pages
+          else
+            git worktree add --detach _site HEAD
+            git -C _site checkout --orphan gh-pages
+            git -C _site rm -rf -- .
+          fi
+
+      - name: Update versioned Pages site
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          LATEST_VERSION: ${{ steps.version.outputs.latest_version }}
+          RELEASE_EVENT: ${{ steps.version.outputs.release_event }}
+        run: |
+          set -euo pipefail
+          args=(--site _site --built-site release-src/target/site --docs docs --version "${RELEASE_VERSION}" --latest-version "${LATEST_VERSION}")
+          if [[ "${RELEASE_EVENT}" == "true" ]]; then
+            args+=(--release-event)
+          fi
+          python3 "${GITHUB_WORKSPACE}/.github/workflows/scripts/update_pages_site.py" "${args[@]}"
+
+      - name: Publish site to gh-pages
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -z "$(git -C _site status --porcelain)" ]; then
+            echo "No site changes to publish"
+            exit 0
+          fi
+          git -C _site add -A
+          git -C _site -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "docs: publish ${RELEASE_VERSION}"
+          git -C _site push origin HEAD:gh-pages
 
       - name: Configure Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0

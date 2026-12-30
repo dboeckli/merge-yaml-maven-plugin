@@ -47,7 +47,7 @@
   <div class="links">
     <a href="https://github.com/dboeckli/merge-yaml-maven-plugin">GitHub Repository</a>
     <a href="https://github.com/dboeckli/merge-yaml-maven-plugin/blob/main/README.md">README</a>
-    <a href="plugin-info.html">Plugin Docs</a>
+    <a href="latest/plugin-info.html">Plugin Docs</a>
     <a href="https://github.com/dboeckli/merge-yaml-maven-plugin/actions/workflows/maven-build.yml">CI Build</a>
     <a href="https://sonarcloud.io/project/overview?id=dboeckli_merge-yaml-maven-plugin">SonarCloud</a>
     <a href="https://central.sonatype.com/artifact/io.github.dboeckli/merge-yaml-maven-plugin/1.0.0">Maven Central</a>
@@ -56,6 +56,42 @@
   </div>
 </header>
 <main>
+  <h2>Plugin Documentation</h2>
+  <ul id="version-list">
+    <li><a href="latest/plugin-info.html">Latest plugin documentation</a></li>
+  </ul>
+  <script>
+  (async () => {
+    const list = document.getElementById("version-list");
+    try {
+      const response = await fetch("versions.json", { cache: "no-store" });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (!data || !Array.isArray(data.versions) || data.versions.length === 0) return;
+      const items = [];
+      if (data.latest) {
+        const latestItem = document.createElement("li");
+        const latestLink = document.createElement("a");
+        latestLink.href = "latest/plugin-info.html";
+        latestLink.textContent = `Latest (${data.latest})`;
+        latestItem.appendChild(latestLink);
+        items.push(latestItem);
+      }
+      for (const version of data.versions) {
+        const item = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = `${encodeURIComponent(version)}/plugin-info.html`;
+        link.textContent = version === data.latest ? `${version} (latest)` : version;
+        item.appendChild(link);
+        items.push(item);
+      }
+      list.replaceChildren(...items);
+    } catch (error) {
+      // Keep the static fallback link above if versions.json is unavailable.
+    }
+  })();
+  </script>
+
   <h2>Coordinates</h2>
   <pre><code>&lt;plugin&gt;
   &lt;groupId&gt;io.github.dboeckli&lt;/groupId&gt;
