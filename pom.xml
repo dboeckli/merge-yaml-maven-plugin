@@ -4,7 +4,7 @@
 
   <groupId>io.github.dboeckli</groupId>
   <artifactId>merge-yaml-maven-plugin</artifactId>
-  <version>1.0.0</version>
+  <version>1.0.1-SNAPSHOT</version>
   <packaging>maven-plugin</packaging>
   <name>merge-yaml-maven-plugin</name>
   <description>Maven plugin to merge YAML files (drop-in replacement for the unmaintained cd.connect.maven:merge-yaml-plugin)</description>
@@ -32,7 +32,7 @@
   <scm>
     <connection>scm:git:https://github.com/dboeckli/merge-yaml-maven-plugin.git</connection>
     <developerConnection>scm:git:https://github.com/dboeckli/merge-yaml-maven-plugin.git</developerConnection>
-    <tag>merge-yaml-maven-plugin-1.0.0</tag>
+    <tag>HEAD</tag>
     <url>https://github.com/dboeckli/merge-yaml-maven-plugin</url>
   </scm>
 
