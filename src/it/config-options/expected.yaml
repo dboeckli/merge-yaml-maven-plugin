@@ -1,0 +1,3 @@
+wrapper:
+    custom: a&b<c>
+    version: 1.0-SNAPSHOT

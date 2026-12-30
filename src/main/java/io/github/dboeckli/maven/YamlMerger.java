@@ -42,6 +42,10 @@ final class YamlMerger {
 
     private static final Mustache.Compiler MUSTACHE_COMPILER = Mustache.compiler().escapeHTML(true).defaultValue("");
 
+    private static final Mustache.Compiler MUSTACHE_COMPILER_UNESCAPED = Mustache.compiler()
+        .escapeHTML(false)
+        .defaultValue("");
+
     enum VarSubstitution {
 
         NONE, MUSTACHE
@@ -52,7 +56,7 @@ final class YamlMerger {
     }
 
     static Map<String, Object> merge(List<File> files, Map<String, Object> scope, String varSubstitution,
-            DumperOptions.FlowStyle flowStyle) throws IOException {
+            DumperOptions.FlowStyle flowStyle, boolean escapeHtml) throws IOException {
         DumperOptions opts = new DumperOptions();
         opts.setDefaultFlowStyle(flowStyle);
         LoaderOptions loaderOptions = new LoaderOptions();
@@ -65,7 +69,8 @@ final class YamlMerger {
 
                 String substitutedFile = entireFile;
                 if (VarSubstitution.valueOf(varSubstitution) == VarSubstitution.MUSTACHE) {
-                    substitutedFile = MUSTACHE_COMPILER.compile(entireFile).execute(scope);
+                    Mustache.Compiler compiler = escapeHtml ? MUSTACHE_COMPILER : MUSTACHE_COMPILER_UNESCAPED;
+                    substitutedFile = compiler.compile(entireFile).execute(scope);
                 }
 
                 @SuppressWarnings("unchecked")

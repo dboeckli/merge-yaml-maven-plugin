@@ -44,7 +44,7 @@ class YamlMergerTest {
     }
 
     private Map<String, Object> merge(String varSubstitution, File... files) throws Exception {
-        return YamlMerger.merge(List.of(files), new HashMap<>(), varSubstitution, DumperOptions.FlowStyle.AUTO);
+        return YamlMerger.merge(List.of(files), new HashMap<>(), varSubstitution, DumperOptions.FlowStyle.AUTO, true);
     }
 
     @Test
@@ -103,7 +103,8 @@ class YamlMergerTest {
         Map<String, Object> scope = new HashMap<>();
         scope.put("MY_VAR", "from-env");
 
-        Map<String, Object> result = YamlMerger.merge(List.of(file), scope, "MUSTACHE", DumperOptions.FlowStyle.AUTO);
+        Map<String, Object> result = YamlMerger.merge(List.of(file), scope, "MUSTACHE", DumperOptions.FlowStyle.AUTO,
+                true);
 
         assertEquals("from-env", result.get("value"));
     }
@@ -117,9 +118,26 @@ class YamlMergerTest {
         Map<String, Object> scope = new HashMap<>();
         scope.put("SPECIAL", "a&b<c>");
 
-        Map<String, Object> result = YamlMerger.merge(List.of(file), scope, "MUSTACHE", DumperOptions.FlowStyle.AUTO);
+        Map<String, Object> result = YamlMerger.merge(List.of(file), scope, "MUSTACHE", DumperOptions.FlowStyle.AUTO,
+                true);
 
         assertEquals("a&amp;b&lt;c&gt;", result.get("special"));
+        assertEquals("", result.get("missing"));
+    }
+
+    @Test
+    void doesNotEscapeHtmlWhenDisabled() throws Exception {
+        File file = yaml("template.yaml", """
+                special: "{{SPECIAL}}"
+                missing: "{{MISSING}}"
+                """);
+        Map<String, Object> scope = new HashMap<>();
+        scope.put("SPECIAL", "a&b<c>");
+
+        Map<String, Object> result = YamlMerger.merge(List.of(file), scope, "MUSTACHE", DumperOptions.FlowStyle.AUTO,
+                false);
+
+        assertEquals("a&b<c>", result.get("special"));
         assertEquals("", result.get("missing"));
     }
 
@@ -131,7 +149,7 @@ class YamlMergerTest {
         Map<String, Object> scope = new HashMap<>();
         scope.put("MY_VAR", "from-env");
 
-        Map<String, Object> result = YamlMerger.merge(List.of(file), scope, "NONE", DumperOptions.FlowStyle.AUTO);
+        Map<String, Object> result = YamlMerger.merge(List.of(file), scope, "NONE", DumperOptions.FlowStyle.AUTO, true);
 
         assertEquals("{{MY_VAR}}", result.get("value"));
     }

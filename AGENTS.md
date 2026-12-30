@@ -19,9 +19,10 @@ Single-module Maven plugin (`packaging: maven-plugin`, Java 17 release). Goal pr
 - IT plugin coordinates are templated (`@project.groupId@`, etc.); existing ITs bind `generate-resources` despite the Mojo's default phase `INITIALIZE`.
 
 ## Implementation notes
-- `varSubstitution` (`MUSTACHE` default, `NONE`) is a `String` parsed via `VarSubstitution.valueOf(...)`; MUSTACHE substitutes `System.getenv()` into each file **before** YAML parsing via JMUSTACHE (`escapeHTML(true)`, missing variables become empty).
+- `varSubstitution` (`MUSTACHE` default, `NONE`) is a `String` parsed via `VarSubstitution.valueOf(...)`; MUSTACHE substitutes variables into each file **before** YAML parsing via JMUSTACHE (`defaultValue("")`, missing variables become empty).
+- `varSubstitutionScope` (`ENV` default, `ALL`) controls the substitution scope: `ENV` uses `System.getenv()`; `ALL` adds JVM system properties and Maven project properties (`project.*` and POM `<properties>`) with precedence project > system > environment. `escapeHtml` (default `true`) selects the JMUSTACHE escaper.
+- `skip` exits before file IO; `indentSize`/`lineLength` are applied to `DumperOptions` when > 0 (0 keeps SnakeYAML defaults; negative values fail).
 - `flowStyle` is `DumperOptions.FlowStyle` (`AUTO`/`BLOCK`/`FLOW`), applied to both `Yaml` load and dump options.
-- `indentSize` and `lineLength` are accepted parameters but intentionally ignored (compatibility).
 - Merge semantics: recursive map merge, list append, later scalar overrides earlier; list/non-list or map/scalar conflicts throw `IllegalArgumentException`. `null` values are kept.
 - YAML inputs are loaded with SnakeYAML `SafeConstructor` and safe `LoaderOptions` defaults; custom/global tags are rejected.
 - Merge result uses `LinkedHashMap` and is written UTF-8 via `FileUtils.write`; expected YAML output depends on key insertion order.

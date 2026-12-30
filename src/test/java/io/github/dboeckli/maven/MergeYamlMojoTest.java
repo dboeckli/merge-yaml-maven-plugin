@@ -16,6 +16,7 @@
 package io.github.dboeckli.maven;
 
 import org.apache.maven.plugin.MojoFailureException;
+import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.yaml.snakeyaml.DumperOptions;
@@ -24,10 +25,14 @@ import org.yaml.snakeyaml.Yaml;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -74,6 +79,149 @@ class MergeYamlMojoTest {
 
         assertEquals("Unable to merge yaml", error.getMessage());
         assertTrue(error.getCause() instanceof IOException);
+    }
+
+    @Test
+    void skipsExecutionWhenSkipIsEnabled() throws Exception {
+        Path output = tempDir.resolve("out.yaml");
+
+        MergeYamlMojo mojo = new MergeYamlMojo();
+        mojo.skip = true;
+        mojo.finalYaml = output.toString();
+        mojo.files = List.of(tempDir.resolve("missing.yaml").toFile());
+
+        mojo.execute();
+
+        assertFalse(Files.exists(output));
+    }
+
+    @Test
+    void appliesIndentSize() throws Exception {
+        Path input = tempDir.resolve("input.yaml");
+        Files.writeString(input, "foo:\n  bar: baz\n");
+        Path output = tempDir.resolve("indented.yaml");
+
+        MergeYamlMojo mojo = baseMojo(input, output);
+        mojo.indentSize = 4;
+
+        mojo.execute();
+
+        assertEquals("foo:\n    bar: baz\n", Files.readString(output));
+    }
+
+    @Test
+    void appliesLineLength() throws Exception {
+        Path input = tempDir.resolve("items.yaml");
+        Files.writeString(input, "items:\n  - alpha\n  - beta\n  - gamma\n");
+        Path output = tempDir.resolve("wrapped.yaml");
+
+        MergeYamlMojo mojo = baseMojo(input, output);
+        mojo.flowStyle = DumperOptions.FlowStyle.FLOW;
+        mojo.lineLength = 20;
+
+        mojo.execute();
+
+        String yaml = Files.readString(output);
+        assertTrue(yaml.lines().count() > 1);
+    }
+
+    @Test
+    void rejectsNegativeIndentAndLineLength() throws Exception {
+        Path input = tempDir.resolve("input.yaml");
+        Files.writeString(input, "foo: bar\n");
+        Path output = tempDir.resolve("out.yaml");
+
+        MergeYamlMojo indentMojo = baseMojo(input, output);
+        indentMojo.indentSize = -1;
+        MojoFailureException indentError = assertThrows(MojoFailureException.class, indentMojo::execute);
+        assertEquals("indentSize must not be negative", indentError.getMessage());
+
+        MergeYamlMojo lineLengthMojo = baseMojo(input, output);
+        lineLengthMojo.lineLength = -1;
+        MojoFailureException lineLengthError = assertThrows(MojoFailureException.class, lineLengthMojo::execute);
+        assertEquals("lineLength must not be negative", lineLengthError.getMessage());
+    }
+
+    @Test
+    void substitutesProjectPropertiesWithScopeAllAndDisabledHtmlEscaping() throws Exception {
+        Path input = tempDir.resolve("template.yaml");
+        Files.writeString(input, """
+                groupId: "{{project.groupId}}"
+                artifactId: "{{project.artifactId}}"
+                version: "{{project.version}}"
+                name: "{{project.name}}"
+                basedir: "{{project.basedir}}"
+                buildDir: "{{project.build.directory}}"
+                custom: "{{custom.prop}}"
+                """);
+        Path output = tempDir.resolve("scope-all.yaml");
+        MavenProject project = project();
+        project.getProperties().setProperty("custom.prop", "a&b");
+
+        MergeYamlMojo mojo = baseMojo(input, output);
+        mojo.varSubstitution = "MUSTACHE";
+        mojo.varSubstitutionScope = "ALL";
+        mojo.escapeHtml = false;
+        mojo.project = project;
+
+        mojo.execute();
+
+        Map<String, Object> parsed = new Yaml().load(Files.readString(output));
+        assertEquals("test.group", parsed.get("groupId"));
+        assertEquals("test-artifact", parsed.get("artifactId"));
+        assertEquals("2.3.4", parsed.get("version"));
+        assertEquals("Test Project", parsed.get("name"));
+        assertEquals(project.getBasedir().getAbsolutePath(), parsed.get("basedir"));
+        assertEquals(project.getBuild().getDirectory(), parsed.get("buildDir"));
+        assertEquals("a&b", parsed.get("custom"));
+    }
+
+    @Test
+    void buildScopeHonorsPrecedenceAndValidation() {
+        Map<String, String> env = new HashMap<>();
+        env.put("ENV_ONLY", "env");
+        env.put("SHARED", "env");
+        Properties systemProperties = new Properties();
+        systemProperties.setProperty("SYS_ONLY", "sys");
+        systemProperties.setProperty("SHARED", "sys");
+        MavenProject project = project();
+        project.getProperties().setProperty("PROJECT_ONLY", "project");
+        project.getProperties().setProperty("SHARED", "project");
+
+        Map<String, Object> allScope = MergeYamlMojo.buildScope(env, systemProperties, project, "ALL");
+        assertEquals("env", allScope.get("ENV_ONLY"));
+        assertEquals("sys", allScope.get("SYS_ONLY"));
+        assertEquals("project", allScope.get("PROJECT_ONLY"));
+        assertEquals("project", allScope.get("SHARED"));
+        assertEquals("test.group", allScope.get("project.groupId"));
+
+        Map<String, Object> envScope = MergeYamlMojo.buildScope(env, systemProperties, null, "ENV");
+        assertEquals("env", envScope.get("ENV_ONLY"));
+        assertNull(envScope.get("SYS_ONLY"));
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> MergeYamlMojo.buildScope(env, systemProperties, project, "UNKNOWN"));
+        assertTrue(error.getMessage().contains("Unsupported varSubstitutionScope: UNKNOWN"));
+    }
+
+    private MergeYamlMojo baseMojo(Path input, Path output) {
+        MergeYamlMojo mojo = new MergeYamlMojo();
+        mojo.finalYaml = output.toString();
+        mojo.files = List.of(input.toFile());
+        mojo.flowStyle = DumperOptions.FlowStyle.BLOCK;
+        mojo.varSubstitution = "NONE";
+        return mojo;
+    }
+
+    private MavenProject project() {
+        MavenProject project = new MavenProject();
+        project.setGroupId("test.group");
+        project.setArtifactId("test-artifact");
+        project.setVersion("2.3.4");
+        project.setName("Test Project");
+        project.setFile(tempDir.resolve("pom.xml").toFile());
+        project.getBuild().setDirectory(tempDir.resolve("target").toString());
+        return project;
     }
 
 }
