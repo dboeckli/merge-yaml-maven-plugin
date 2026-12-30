@@ -1,5 +1,10 @@
 name: GitHub Pages
 
+env:
+  JAVA_VERSION: 25
+  # Use the committed CI settings (Maven Central mirror + GitHub Packages server).
+  MAVEN_ARGS: "-s ${{ github.workspace }}/.github/workflows/maven-settings.xml -Daether.connector.http.retryHandler.count=5"
+
 on:
   push:
     branches: ["main"]
@@ -24,13 +29,29 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: "liberica"
+          cache: "maven"
+
+      - name: Generate Maven site
+        run: ./mvnw -B site
+
+      - name: Stage GitHub Pages content
+        run: |
+          mkdir -p _site
+          cp -R target/site/. _site/
+          cp -R docs/. _site/
+
       - name: Configure Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: docs
+          path: _site
 
       - name: Deploy to GitHub Pages
         id: deployment
