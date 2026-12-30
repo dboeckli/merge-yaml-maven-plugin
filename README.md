@@ -1,8 +1,10 @@
 # merge-yaml-maven-plugin
 
 [![Maven Build](https://github.com/dboeckli/merge-yaml-maven-plugin/actions/workflows/maven-build.yml/badge.svg?branch=main)](https://github.com/dboeckli/merge-yaml-maven-plugin/actions/workflows/maven-build.yml)
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.dboeckli/merge-yaml-maven-plugin)](https://central.sonatype.com/artifact/io.github.dboeckli/merge-yaml-maven-plugin)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=dboeckli_merge-yaml-maven-plugin&metric=alert_status)](https://sonarcloud.io/project/overview?id=dboeckli_merge-yaml-maven-plugin)
 
-**Docs:** <https://dboeckli.github.io/merge-yaml-maven-plugin/>
+**Docs:** <https://dboeckli.github.io/merge-yaml-maven-plugin/> · **Renovate:** <https://github.com/dboeckli/merge-yaml-maven-plugin/issues/4>
 
 Maintained, standalone replacement for the unmaintained Maven plugin
 `cd.connect.maven:merge-yaml-plugin` (`1.4`). Merges multiple YAML files into a
@@ -29,7 +31,7 @@ See [`NOTICE`](NOTICE) for attribution details.
 <plugin>
   <groupId>io.github.dboeckli</groupId>
   <artifactId>merge-yaml-maven-plugin</artifactId>
-  <version>1.0.0-SNAPSHOT</version>
+  <version>1.0.0</version>
 </plugin>
 ```
 
@@ -38,6 +40,11 @@ See [`NOTICE`](NOTICE) for attribution details.
 - Packaging: `maven-plugin`
 - Requires: JDK 17+ (CI builds with JDK 25), Maven 3.10+ or Maven 4
 
+Releases are published to Maven Central:
+[`io.github.dboeckli:merge-yaml-maven-plugin`](https://central.sonatype.com/artifact/io.github.dboeckli/merge-yaml-maven-plugin/1.0.0)
+· [POM](https://repo1.maven.org/maven2/io/github/dboeckli/merge-yaml-maven-plugin/1.0.0/merge-yaml-maven-plugin-1.0.0.pom)
+· [JAR](https://repo1.maven.org/maven2/io/github/dboeckli/merge-yaml-maven-plugin/1.0.0/merge-yaml-maven-plugin-1.0.0.jar)
+· [maven-metadata.xml](https://repo1.maven.org/maven2/io/github/dboeckli/merge-yaml-maven-plugin/maven-metadata.xml).
 Snapshots are published to GitHub Packages:
 `https://maven.pkg.github.com/dboeckli/merge-yaml-maven-plugin`.
 
@@ -47,7 +54,7 @@ Snapshots are published to GitHub Packages:
 <plugin>
   <groupId>io.github.dboeckli</groupId>
   <artifactId>merge-yaml-maven-plugin</artifactId>
-  <version>1.0.0-SNAPSHOT</version>
+  <version>1.0.0</version>
   <executions>
     <execution>
       <id>merge-values-yaml-files</id>
@@ -141,7 +148,7 @@ Required repository configuration:
 
 Release steps:
 
-1. Ensure `main` has a `-SNAPSHOT` version (e.g. `1.0.0-SNAPSHOT`).
+1. Ensure `main` has a `-SNAPSHOT` version (e.g. `1.0.1-SNAPSHOT`).
 2. Run the `Maven Release` workflow manually on `main` (`workflow_dispatch`).
 3. The workflow runs `./mvnw -B -Pcentral release:prepare release:perform`: it creates the
    release commit/tag, attaches sources and Javadoc JARs, signs all artifacts with GPG
