@@ -2,6 +2,8 @@
 
 [![Maven Build](https://github.com/dboeckli/merge-yaml-maven-plugin/actions/workflows/maven-build.yml/badge.svg?branch=main)](https://github.com/dboeckli/merge-yaml-maven-plugin/actions/workflows/maven-build.yml)
 
+**Docs:** <https://dboeckli.github.io/merge-yaml-maven-plugin/>
+
 Maintained, standalone replacement for the unmaintained Maven plugin
 `cd.connect.maven:merge-yaml-plugin` (`1.4`). Merges multiple YAML files into a
 single output file, with modernized dependencies and Maven 4 compatibility.
@@ -96,8 +98,8 @@ The configuration is drop-in compatible with `cd.connect.maven:merge-yaml-plugin
 
 The build runs:
 
-- JUnit 5 unit tests (`YamlMergerTest`) via Maven Surefire, producing JUnit XML
-  reports in `target/surefire-reports`.
+- JUnit 6 unit tests (`YamlMergerTest`, `MergeYamlMojoTest`) via Maven Surefire,
+  producing JUnit XML reports in `target/surefire-reports`.
 - `maven-invoker-plugin` integration tests under `src/it` (`two-files`,
   `two-files-flow`, `two-files-varsubstitution-none`).
 
@@ -112,6 +114,11 @@ GitHub Actions workflow [`maven-build.yml`](.github/workflows/maven-build.yml):
 - Publishes the Surefire/Failsafe JUnit reports to the pull request checks.
 - Runs SonarCloud analysis on non-PR builds (JaCoCo coverage report):
   [dboeckli_merge-yaml-maven-plugin](https://sonarcloud.io/project/overview?id=dboeckli_merge-yaml-maven-plugin).
+
+GitHub Actions workflow [`pages.yml`](.github/workflows/pages.yml):
+
+- Deploys the static project page from [`docs/`](docs) to GitHub Pages on push to `main`
+  (or manual `workflow_dispatch`): <https://dboeckli.github.io/merge-yaml-maven-plugin/>.
 
 ## License
 
