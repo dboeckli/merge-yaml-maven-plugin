@@ -1,0 +1,7 @@
+keep: two
+_helper:
+  - conflicting-type
+nested:
+  value: new
+items:
+  - name: second

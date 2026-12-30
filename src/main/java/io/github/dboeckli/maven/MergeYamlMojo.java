@@ -62,6 +62,18 @@ public class MergeYamlMojo extends AbstractMojo {
     @Parameter(name = "logFiles", property = "merge-yaml.logFiles", defaultValue = "false")
     boolean logFiles;
 
+    @Parameter(name = "listMergeStrategy", property = "merge-yaml.listMergeStrategy", defaultValue = "APPEND")
+    String listMergeStrategy = "APPEND";
+
+    @Parameter(name = "nullHandling", property = "merge-yaml.nullHandling", defaultValue = "KEEP")
+    String nullHandling = "KEEP";
+
+    @Parameter(name = "ignoreMissingFiles", property = "merge-yaml.ignoreMissingFiles", defaultValue = "false")
+    boolean ignoreMissingFiles;
+
+    @Parameter(name = "keyIgnorePrefix", property = "merge-yaml.keyIgnorePrefix")
+    String keyIgnorePrefix;
+
     @Parameter(name = "flowStyle", property = "merge-yaml.flowStyle", defaultValue = "AUTO")
     DumperOptions.FlowStyle flowStyle;
 
@@ -99,11 +111,20 @@ public class MergeYamlMojo extends AbstractMojo {
             throw new MojoFailureException("lineLength must not be negative");
         }
 
+        MergeOptions options = mergeOptions();
         Map<String, Object> scope = buildScope(System.getenv(), System.getProperties(), project, varSubstitutionScope);
         File effectiveBaseDir = effectiveBaseDir();
 
         try {
-            List<File> resolvedFiles = YamlFileResolver.resolve(files, effectiveBaseDir);
+            YamlFileResolver.Resolution resolution = YamlFileResolver.resolve(files, effectiveBaseDir,
+                    ignoreMissingFiles);
+            for (String warning : resolution.warnings()) {
+                getLog().warn(warning);
+            }
+            List<File> resolvedFiles = resolution.files();
+            if (resolvedFiles.isEmpty()) {
+                throw new MojoFailureException("No YAML files to merge");
+            }
             if (logFiles) {
                 for (int i = 0; i < resolvedFiles.size(); i++) {
                     getLog().info(
@@ -111,7 +132,8 @@ public class MergeYamlMojo extends AbstractMojo {
                 }
             }
 
-            Map<String, Object> merged = YamlMerger.merge(resolvedFiles, scope, varSubstitution, flowStyle, escapeHtml);
+            Map<String, Object> merged = YamlMerger.merge(resolvedFiles, scope, varSubstitution, flowStyle, escapeHtml,
+                    options);
 
             DumperOptions opts = new DumperOptions();
             opts.setDefaultFlowStyle(flowStyle);
@@ -135,6 +157,26 @@ public class MergeYamlMojo extends AbstractMojo {
         catch (IOException e) {
             throw new MojoFailureException("Unable to merge yaml", e);
         }
+    }
+
+    private MergeOptions mergeOptions() throws MojoFailureException {
+        MergeOptions.ListMergeStrategy strategy;
+        try {
+            strategy = MergeOptions.ListMergeStrategy.valueOf(listMergeStrategy);
+        }
+        catch (IllegalArgumentException | NullPointerException e) {
+            throw new MojoFailureException("Unsupported listMergeStrategy: " + listMergeStrategy
+                    + " (expected APPEND, REPLACE, PREPEND or UNIQUE)");
+        }
+        MergeOptions.NullHandling nullMode;
+        try {
+            nullMode = MergeOptions.NullHandling.valueOf(nullHandling);
+        }
+        catch (IllegalArgumentException | NullPointerException e) {
+            throw new MojoFailureException(
+                    "Unsupported nullHandling: " + nullHandling + " (expected KEEP, SKIP or REMOVE)");
+        }
+        return new MergeOptions(strategy, nullMode, keyIgnorePrefix);
     }
 
     private void checkOutput(File outputFile, String output) throws MojoFailureException, IOException {

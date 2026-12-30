@@ -1,0 +1,9 @@
+items:
+- b
+- c
+- a
+- b
+nested:
+  items:
+  - y
+  - x

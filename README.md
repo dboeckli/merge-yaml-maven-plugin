@@ -89,6 +89,10 @@ The configuration is drop-in compatible with `cd.connect.maven:merge-yaml-plugin
 | `check`                | `false`              | Check mode: compute the result and fail if `finalYaml` is missing or differs, without writing it                                                                                      |
 | `logFiles`             | `false`              | Logs the resolved input files in merge order at `INFO` level                                                                                                                          |
 | `finalYaml`            | required             | Output file (relative paths resolved against `baseDir`)                                                                                                                               |
+| `ignoreMissingFiles`   | `false`              | Skips missing literal files, empty globs and empty directories with a `WARN`; fails if no files remain                                                                                |
+| `listMergeStrategy`    | `APPEND`             | List merge behavior: `APPEND`, `REPLACE`, `PREPEND` or `UNIQUE`                                                                                                                       |
+| `nullHandling`         | `KEEP`               | Null handling for mapping values: `KEEP`, `SKIP` or `REMOVE`                                                                                                                          |
+| `keyIgnorePrefix`      | empty (disabled)     | Case-sensitive key prefix whose matching keys are ignored at all map levels before merging                                                                                            |
 | `flowStyle`            | `AUTO`               | SnakeYAML flow style: `AUTO`, `BLOCK` or `FLOW`                                                                                                                                       |
 | `varSubstitution`      | `MUSTACHE`           | `MUSTACHE` substitutes variables into each file before parsing; `NONE` disables substitution                                                                                          |
 | `varSubstitutionScope` | `ENV`                | `ENV` uses environment variables; `ALL` also exposes JVM system properties and Maven project properties (`project.*`, POM `<properties>`); precedence: project > system > environment |
@@ -111,6 +115,9 @@ The configuration is drop-in compatible with `cd.connect.maven:merge-yaml-plugin
   once, at its first occurrence.
 - A glob that matches nothing, or a directory containing no YAML files, fails
   the build with a clear message.
+- With `ignoreMissingFiles=true`, missing literal files, empty globs and empty
+  directories are skipped with a `WARN` instead; the build still fails if no
+  input files remain after skipping.
 - `finalYaml` is resolved against `baseDir` when relative.
 
 ### Check mode
@@ -127,10 +134,25 @@ With `check=true` the computed YAML is compared byte-for-byte (UTF-8) against
 ### Merge semantics
 
 - Maps are merged recursively.
-- Lists are appended.
 - Scalar values from later files override earlier values.
+- Lists are merged according to `listMergeStrategy` at every nesting depth:
+  - `APPEND` (default): later elements are appended.
+  - `REPLACE`: a later list replaces the earlier list.
+  - `PREPEND`: later elements are placed before earlier elements.
+  - `UNIQUE`: later elements are appended, deduplicated by `equals`; the first
+    occurrence wins and order is preserved (also within a single file).
 - Lists cannot be merged with non-lists, and a map cannot be merged into a scalar
-  (the build fails with an `IllegalArgumentException`).
+  regardless of `listMergeStrategy` (the build fails with an
+  `IllegalArgumentException`).
+- `nullHandling` applies to mapping values at every nesting depth (list
+  elements containing `null` are untouched):
+  - `KEEP` (default): `null` sets/overrides the key and stays in the output.
+  - `SKIP`: `null` entries are ignored (never added, never override).
+  - `REMOVE`: `null` deletes an existing key (no-op if absent).
+- `keyIgnorePrefix` (non-empty, case-sensitive `startsWith`) removes matching
+  keys at all map levels, including maps inside lists, **before** merging; they
+  therefore cause no conflicts and never appear in the output. An empty prefix
+  disables the feature.
 - Files are read and written as UTF-8.
 - YAML inputs are loaded with SnakeYAML `SafeConstructor`; custom/global tags
   (e.g. `!!java.net.URL`) are rejected and fail the build.
@@ -149,7 +171,9 @@ The build runs:
   `two-files-flow`, `two-files-varsubstitution-none`, `merge-semantics`,
   `flow-style-block`, `mustache-substitution`, `errors-list-vs-non-list`,
   `errors-map-into-scalar`, `errors-unsafe-tag`, `config-options`, `globs`,
-  `base-dir`, `check-mode`, `errors-check-mismatch`, `errors-no-match-glob`); Invoker reports are
+  `base-dir`, `check-mode`, `errors-check-mismatch`, `errors-no-match-glob`,
+  `list-merge-strategy`, `null-handling`, `ignore-missing-files`,
+  `key-ignore-prefix`, `errors-invalid-merge-option`); Invoker reports are
   written to `target/invoker-reports`.
 - `./mvnw site` generates the Maven site including plugin documentation
   (`target/site/plugin-info.html`).

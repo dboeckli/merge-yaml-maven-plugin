@@ -34,12 +34,16 @@ final class YamlFileResolver {
     private YamlFileResolver() {
     }
 
-    static List<File> resolve(List<String> entries, File baseDir) throws IOException {
+    record Resolution(List<File> files, List<String> warnings) {
+    }
+
+    static Resolution resolve(List<String> entries, File baseDir, boolean ignoreMissingFiles) throws IOException {
         Path base = baseDir.toPath().toAbsolutePath().normalize();
         List<File> resolved = new ArrayList<>();
+        List<String> warnings = new ArrayList<>();
         Set<Path> seen = new HashSet<>();
         for (String entry : entries) {
-            List<Path> matches = resolveEntry(base, entry);
+            List<Path> matches = resolveEntry(base, entry, ignoreMissingFiles, warnings);
             for (Path match : matches) {
                 Path normalized = match.toAbsolutePath().normalize();
                 if (seen.add(normalized)) {
@@ -47,34 +51,45 @@ final class YamlFileResolver {
                 }
             }
         }
-        return resolved;
+        return new Resolution(resolved, warnings);
     }
 
-    private static List<Path> resolveEntry(Path base, String entry) throws IOException {
+    private static List<Path> resolveEntry(Path base, String entry, boolean ignoreMissingFiles, List<String> warnings)
+            throws IOException {
         Path candidate = base.resolve(entry).normalize();
         if (Files.isDirectory(candidate)) {
-            return expandDirectory(base, candidate, entry);
+            return expandDirectory(base, candidate, entry, ignoreMissingFiles, warnings);
         }
         if (hasGlobMeta(entry)) {
-            return expandGlob(base, entry);
+            return expandGlob(base, entry, ignoreMissingFiles, warnings);
+        }
+        if (!Files.exists(candidate) && ignoreMissingFiles) {
+            warnings.add("Skipping missing YAML file: " + entry);
+            return List.of();
         }
         return List.of(candidate);
     }
 
-    private static List<Path> expandDirectory(Path base, Path directory, String entry) throws IOException {
+    private static List<Path> expandDirectory(Path base, Path directory, String entry, boolean ignoreMissingFiles,
+            List<String> warnings) throws IOException {
         try (Stream<Path> stream = Files.walk(directory)) {
             List<Path> matches = stream.filter(Files::isRegularFile)
                 .filter(YamlFileResolver::isYamlFile)
                 .sorted(Comparator.comparing((Path path) -> sortKey(base, path)))
                 .toList();
             if (matches.isEmpty()) {
+                if (ignoreMissingFiles) {
+                    warnings.add("Skipping directory without YAML files: " + entry);
+                    return List.of();
+                }
                 throw new IllegalArgumentException("No YAML files found in directory: " + entry);
             }
             return matches;
         }
     }
 
-    private static List<Path> expandGlob(Path base, String pattern) throws IOException {
+    private static List<Path> expandGlob(Path base, String pattern, boolean ignoreMissingFiles, List<String> warnings)
+            throws IOException {
         boolean absolute = Paths.get(pattern).isAbsolute();
         Path matchBase = absolute ? base.getRoot() : base;
         PathMatcher matcher = FileSystems.getDefault().getPathMatcher("glob:" + pattern);
@@ -89,7 +104,7 @@ final class YamlFileResolver {
             walkRoot = walkRoot.resolve(segment);
         }
         if (!Files.isDirectory(walkRoot)) {
-            throw new IllegalArgumentException("No files matched pattern: " + pattern);
+            return noGlobMatches(pattern, ignoreMissingFiles, warnings);
         }
         try (Stream<Path> stream = Files.walk(walkRoot)) {
             List<Path> matches = stream.filter(Files::isRegularFile)
@@ -97,10 +112,18 @@ final class YamlFileResolver {
                 .sorted(Comparator.comparing((Path path) -> sortKey(base, path)))
                 .toList();
             if (matches.isEmpty()) {
-                throw new IllegalArgumentException("No files matched pattern: " + pattern);
+                return noGlobMatches(pattern, ignoreMissingFiles, warnings);
             }
             return matches;
         }
+    }
+
+    private static List<Path> noGlobMatches(String pattern, boolean ignoreMissingFiles, List<String> warnings) {
+        if (ignoreMissingFiles) {
+            warnings.add("Skipping glob with no matches: " + pattern);
+            return List.of();
+        }
+        throw new IllegalArgumentException("No files matched pattern: " + pattern);
     }
 
     private static boolean hasGlobMeta(String value) {

@@ -142,8 +142,15 @@
       <tr><th>Parameter</th><th>Default</th><th>Description</th></tr>
     </thead>
     <tbody>
-      <tr><td><code>files</code></td><td>required</td><td>YAML files to merge, in order</td></tr>
-      <tr><td><code>finalYaml</code></td><td>required</td><td>Output file</td></tr>
+      <tr><td><code>files</code></td><td>required</td><td>YAML files, globs or directories to merge, in declaration order</td></tr>
+      <tr><td><code>baseDir</code></td><td><code>${project.basedir}</code></td><td>Base directory used to resolve relative <code>files</code> entries and <code>finalYaml</code>; absolute paths are unchanged</td></tr>
+      <tr><td><code>finalYaml</code></td><td>required</td><td>Output file (relative paths resolved against <code>baseDir</code>)</td></tr>
+      <tr><td><code>check</code></td><td><code>false</code></td><td>Check mode: compute the result and fail if <code>finalYaml</code> is missing or differs, without writing it</td></tr>
+      <tr><td><code>logFiles</code></td><td><code>false</code></td><td>Logs the resolved input files in merge order at <code>INFO</code> level</td></tr>
+      <tr><td><code>ignoreMissingFiles</code></td><td><code>false</code></td><td>Skips missing literal files, empty globs and empty directories with a <code>WARN</code>; fails if no files remain</td></tr>
+      <tr><td><code>listMergeStrategy</code></td><td><code>APPEND</code></td><td>List merge behavior: <code>APPEND</code>, <code>REPLACE</code>, <code>PREPEND</code> or <code>UNIQUE</code></td></tr>
+      <tr><td><code>nullHandling</code></td><td><code>KEEP</code></td><td>Null handling for mapping values: <code>KEEP</code>, <code>SKIP</code> or <code>REMOVE</code></td></tr>
+      <tr><td><code>keyIgnorePrefix</code></td><td>empty (disabled)</td><td>Case-sensitive key prefix whose matching keys are ignored at all map levels before merging</td></tr>
       <tr><td><code>flowStyle</code></td><td><code>AUTO</code></td><td>SnakeYAML flow style: <code>AUTO</code>, <code>BLOCK</code> or <code>FLOW</code></td></tr>
       <tr><td><code>varSubstitution</code></td><td><code>MUSTACHE</code></td><td><code>MUSTACHE</code> substitutes variables into each file before parsing; <code>NONE</code> disables substitution</td></tr>
       <tr><td><code>varSubstitutionScope</code></td><td><code>ENV</code></td><td><code>ENV</code> uses environment variables; <code>ALL</code> also exposes JVM system properties and Maven project properties (<code>project.*</code>, POM <code>&lt;properties&gt;</code>); precedence: project &gt; system &gt; environment</td></tr>
@@ -157,10 +164,17 @@
   <h2>Merge semantics</h2>
   <ul>
     <li>Maps are merged recursively.</li>
-    <li>Lists are appended.</li>
     <li>Scalar values from later files override earlier values.</li>
+    <li>Lists are merged according to <code>listMergeStrategy</code> at every nesting depth:
+      <code>APPEND</code> (default), <code>REPLACE</code>, <code>PREPEND</code>, or <code>UNIQUE</code>
+      (deduplicated by <code>equals</code>, first occurrence wins, order preserved, also within a single file).</li>
     <li>Lists cannot be merged with non-lists, and a map cannot be merged into a scalar
-      (the build fails with an <code>IllegalArgumentException</code>).</li>
+      regardless of <code>listMergeStrategy</code> (the build fails with an <code>IllegalArgumentException</code>).</li>
+    <li><code>nullHandling</code> applies to mapping values at every nesting depth:
+      <code>KEEP</code> (default), <code>SKIP</code> (ignore null entries), <code>REMOVE</code> (delete key).
+      List elements containing <code>null</code> are untouched.</li>
+    <li><code>keyIgnorePrefix</code> (non-empty, case-sensitive <code>startsWith</code>) removes matching keys
+      at all map levels, including maps inside lists, before merging. Empty prefix disables it.</li>
     <li>Files are read and written as UTF-8.</li>
     <li>YAML inputs are loaded with SnakeYAML <code>SafeConstructor</code>; custom/global tags are rejected.</li>
   </ul>

@@ -334,6 +334,79 @@ class MergeYamlMojoTest {
         assertEquals("foo: other\n", Files.readString(output));
     }
 
+    @Test
+    void ignoresMissingFilesAndEmptyGlobsWithWarnings() throws Exception {
+        Path input = tempDir.resolve("input.yaml");
+        Files.writeString(input, "present: true\n");
+        Path emptyDir = tempDir.resolve("empty");
+        Files.createDirectories(emptyDir);
+        Path output = tempDir.resolve("out.yaml");
+
+        MergeYamlMojo mojo = baseMojo(input, output);
+        mojo.baseDir = tempDir.toFile();
+        mojo.ignoreMissingFiles = true;
+        mojo.files = List.of("missing.yaml", "missing/*.yaml", "empty", "input.yaml");
+
+        mojo.execute();
+
+        Map<String, Object> parsed = new Yaml().load(Files.readString(output));
+        assertEquals(true, parsed.get("present"));
+    }
+
+    @Test
+    void failsWhenIgnoreMissingFilesLeavesNoFiles() throws Exception {
+        MergeYamlMojo mojo = new MergeYamlMojo();
+        mojo.baseDir = tempDir.toFile();
+        mojo.finalYaml = tempDir.resolve("out.yaml").toString();
+        mojo.files = List.of("missing.yaml");
+        mojo.ignoreMissingFiles = true;
+        mojo.varSubstitution = "NONE";
+
+        MojoFailureException error = assertThrows(MojoFailureException.class, mojo::execute);
+
+        assertEquals("No YAML files to merge", error.getMessage());
+        assertFalse(Files.exists(tempDir.resolve("out.yaml")));
+    }
+
+    @Test
+    void rejectsUnsupportedListMergeStrategyAndNullHandling() throws Exception {
+        Path input = tempDir.resolve("input.yaml");
+        Files.writeString(input, "foo: bar\n");
+        Path output = tempDir.resolve("out.yaml");
+
+        MergeYamlMojo strategyMojo = baseMojo(input, output);
+        strategyMojo.listMergeStrategy = "BOGUS";
+        MojoFailureException strategyError = assertThrows(MojoFailureException.class, strategyMojo::execute);
+        assertTrue(strategyError.getMessage().contains("Unsupported listMergeStrategy: BOGUS"));
+
+        MergeYamlMojo nullMojo = baseMojo(input, output);
+        nullMojo.nullHandling = "BOGUS";
+        MojoFailureException nullError = assertThrows(MojoFailureException.class, nullMojo::execute);
+        assertTrue(nullError.getMessage().contains("Unsupported nullHandling: BOGUS"));
+    }
+
+    @Test
+    void appliesMergeBehaviorOptions() throws Exception {
+        Path first = tempDir.resolve("first.yaml");
+        Files.writeString(first, "items:\n  - a\nhelper: null\n_helper: drop\n");
+        Path second = tempDir.resolve("second.yaml");
+        Files.writeString(second, "items:\n  - b\n");
+        Path output = tempDir.resolve("out.yaml");
+
+        MergeYamlMojo mojo = baseMojo(first, output);
+        mojo.files = List.of(first.toString(), second.toString());
+        mojo.listMergeStrategy = "REPLACE";
+        mojo.nullHandling = "SKIP";
+        mojo.keyIgnorePrefix = "_";
+
+        mojo.execute();
+
+        Map<String, Object> parsed = new Yaml().load(Files.readString(output));
+        assertEquals(List.of("b"), parsed.get("items"));
+        assertFalse(parsed.containsKey("helper"));
+        assertFalse(parsed.containsKey("_helper"));
+    }
+
     private MergeYamlMojo baseMojo(Path input, Path output) {
         MergeYamlMojo mojo = new MergeYamlMojo();
         mojo.finalYaml = output.toString();

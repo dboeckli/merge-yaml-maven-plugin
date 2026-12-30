@@ -34,6 +34,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,6 +59,11 @@ final class YamlMerger {
 
     static Map<String, Object> merge(List<File> files, Map<String, Object> scope, String varSubstitution,
             DumperOptions.FlowStyle flowStyle, boolean escapeHtml) throws IOException {
+        return merge(files, scope, varSubstitution, flowStyle, escapeHtml, MergeOptions.DEFAULTS);
+    }
+
+    static Map<String, Object> merge(List<File> files, Map<String, Object> scope, String varSubstitution,
+            DumperOptions.FlowStyle flowStyle, boolean escapeHtml, MergeOptions options) throws IOException {
         DumperOptions opts = new DumperOptions();
         opts.setDefaultFlowStyle(flowStyle);
         LoaderOptions loaderOptions = new LoaderOptions();
@@ -77,33 +83,69 @@ final class YamlMerger {
                 @SuppressWarnings("unchecked")
                 final Map<String, Object> yamlContents = (Map<String, Object>) yaml.load(substitutedFile);
 
-                mergeInternal(mergedResult, yamlContents);
+                mergeInternal(mergedResult, filterIgnoredKeys(yamlContents, options.keyIgnorePrefix()), options);
             }
         }
 
         return mergedResult;
     }
 
-    private static void mergeInternal(Map<String, Object> mergedResult, Map<String, Object> yamlContents) {
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> filterIgnoredKeys(Map<String, Object> yamlContents, String prefix) {
+        if (yamlContents == null || prefix.isEmpty()) {
+            return yamlContents;
+        }
+        Map<String, Object> filtered = new LinkedHashMap<String, Object>();
+        for (Map.Entry<String, Object> entry : yamlContents.entrySet()) {
+            if (!entry.getKey().startsWith(prefix)) {
+                filtered.put(entry.getKey(), filterIgnoredValue(entry.getValue(), prefix));
+            }
+        }
+        return filtered;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Object filterIgnoredValue(Object value, String prefix) {
+        if (value instanceof Map) {
+            return filterIgnoredKeys((Map<String, Object>) value, prefix);
+        }
+        if (value instanceof List) {
+            List<Object> filtered = new ArrayList<Object>();
+            for (Object element : (List<Object>) value) {
+                filtered.add(filterIgnoredValue(element, prefix));
+            }
+            return filtered;
+        }
+        return value;
+    }
+
+    private static void mergeInternal(Map<String, Object> mergedResult, Map<String, Object> yamlContents,
+            MergeOptions options) {
         if (yamlContents == null) {
             return;
         }
 
         for (Map.Entry<String, Object> entry : yamlContents.entrySet()) {
-            mergeEntry(mergedResult, entry.getKey(), entry.getValue());
+            mergeEntry(mergedResult, entry.getKey(), entry.getValue(), options);
         }
     }
 
-    private static void mergeEntry(Map<String, Object> mergedResult, String key, Object yamlValue) {
+    private static void mergeEntry(Map<String, Object> mergedResult, String key, Object yamlValue,
+            MergeOptions options) {
         if (yamlValue == null) {
-            mergedResult.put(key, null);
+            switch (options.nullHandling()) {
+                case KEEP -> mergedResult.put(key, null);
+                case SKIP -> {
+                }
+                case REMOVE -> mergedResult.remove(key);
+            }
             return;
         }
 
         Object existingValue = mergedResult.get(key);
         if (existingValue == null) {
             if (isMergeable(yamlValue)) {
-                mergedResult.put(key, yamlValue);
+                mergedResult.put(key, initialValue(yamlValue, options));
             }
             else {
                 throw unknownValueType(key, yamlValue);
@@ -112,10 +154,10 @@ final class YamlMerger {
         }
 
         if (yamlValue instanceof Map) {
-            mergeMapValue(key, existingValue, yamlValue);
+            mergeMapValue(key, existingValue, yamlValue, options);
         }
         else if (yamlValue instanceof List) {
-            mergeLists(mergedResult, key, (List<?>) yamlValue);
+            mergeLists(mergedResult, key, (List<?>) yamlValue, options);
         }
         else if (isScalar(yamlValue)) {
             mergedResult.put(key, yamlValue);
@@ -126,9 +168,34 @@ final class YamlMerger {
     }
 
     @SuppressWarnings("unchecked")
-    private static void mergeMapValue(String key, Object existingValue, Object yamlValue) {
+    private static Object initialValue(Object yamlValue, MergeOptions options) {
+        if (options.listMergeStrategy() != MergeOptions.ListMergeStrategy.UNIQUE) {
+            return yamlValue;
+        }
+        if (yamlValue instanceof List) {
+            List<Object> unique = new ArrayList<Object>();
+            for (Object element : (List<Object>) yamlValue) {
+                Object normalized = initialValue(element, options);
+                if (!unique.contains(normalized)) {
+                    unique.add(normalized);
+                }
+            }
+            return unique;
+        }
+        if (yamlValue instanceof Map) {
+            Map<String, Object> copy = new LinkedHashMap<String, Object>();
+            for (Map.Entry<String, Object> entry : ((Map<String, Object>) yamlValue).entrySet()) {
+                copy.put(entry.getKey(), initialValue(entry.getValue(), options));
+            }
+            return copy;
+        }
+        return yamlValue;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void mergeMapValue(String key, Object existingValue, Object yamlValue, MergeOptions options) {
         if (existingValue instanceof Map) {
-            mergeInternal((Map<String, Object>) existingValue, (Map<String, Object>) yamlValue);
+            mergeInternal((Map<String, Object>) existingValue, (Map<String, Object>) yamlValue, options);
         }
         else if (existingValue instanceof String) {
             throw new IllegalArgumentException("Cannot merge complex element into a simple element: " + key);
@@ -153,13 +220,32 @@ final class YamlMerger {
     }
 
     @SuppressWarnings("unchecked")
-    private static void mergeLists(Map<String, Object> mergedResult, String key, List<?> yamlValue) {
+    private static void mergeLists(Map<String, Object> mergedResult, String key, List<?> yamlValue,
+            MergeOptions options) {
         if (!(mergedResult.get(key) instanceof List)) {
             throw new IllegalArgumentException("Cannot merge a list with a non-list: " + key);
         }
 
         List<Object> originalList = (List<Object>) mergedResult.get(key);
-        originalList.addAll(yamlValue);
+        switch (options.listMergeStrategy()) {
+            case APPEND -> originalList.addAll(yamlValue);
+            case PREPEND -> originalList.addAll(0, yamlValue);
+            case REPLACE -> {
+                List<Object> replacement = new ArrayList<Object>();
+                replacement.addAll(yamlValue);
+                mergedResult.put(key, replacement);
+            }
+            case UNIQUE -> uniqueList(originalList, yamlValue);
+        }
+    }
+
+    private static List<Object> uniqueList(List<Object> target, List<?> source) {
+        for (Object element : source) {
+            if (!target.contains(element)) {
+                target.add(element);
+            }
+        }
+        return target;
     }
 
 }
