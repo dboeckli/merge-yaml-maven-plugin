@@ -29,7 +29,7 @@
           <ul class="breadcrumb">
         <li id="publishDate">Last Published: 1980-02-01<span class="divider">|</span>
 </li>
-          <li id="projectVersion">Version: 1.0.0</li>
+          <li id="projectVersion">Version: 1.0.1</li>
         <li class="pull-right"><a href="./">merge-yaml-maven-plugin</a></li>
           </ul>
         </div>
@@ -55,7 +55,7 @@
 <section><a id="merge-yaml.3AmergeYaml"></a>
 <h1>merge-yaml:mergeYaml</h1>
 <p><strong>Full name</strong>:</p>
-<p>io.github.dboeckli:merge-yaml-maven-plugin:1.0.0:mergeYaml</p>
+<p>io.github.dboeckli:merge-yaml-maven-plugin:1.0.1:mergeYaml</p>
 <p><strong>Description</strong>:</p>
 <p>No description.</p>
 <p><strong>Attributes</strong>:</p>
@@ -88,26 +88,48 @@
 <th>Since</th>
 <th>Description</th></tr>
 <tr class="b">
+<td><a href="#escapeHtml"><code>&lt;escapeHtml&gt;</code></a></td>
+<td><code>boolean</code></td>
+<td><code>-</code></td>
+<td>No description.<br /><strong>Default</strong>: <code>true</code><br /><strong>User Property</strong>: <code>merge-yaml.escapeHtml</code></td></tr>
+<tr class="a">
 <td><a href="#flowStyle"><code>&lt;flowStyle&gt;</code></a></td>
 <td><code>DumperOptions$FlowStyle</code></td>
 <td><code>-</code></td>
 <td>No description.<br /><strong>Default</strong>: <code>AUTO</code><br /><strong>User Property</strong>: <code>merge-yaml.flowStyle</code></td></tr>
-<tr class="a">
+<tr class="b">
 <td><a href="#indentSize"><code>&lt;indentSize&gt;</code></a></td>
 <td><code>int</code></td>
 <td><code>-</code></td>
 <td>No description.<br /><strong>User Property</strong>: <code>merge-yaml.indentSize</code></td></tr>
-<tr class="b">
+<tr class="a">
 <td><a href="#lineLength"><code>&lt;lineLength&gt;</code></a></td>
 <td><code>int</code></td>
 <td><code>-</code></td>
 <td>No description.<br /><strong>User Property</strong>: <code>merge-yaml.lineLength</code></td></tr>
+<tr class="b">
+<td><a href="#skip"><code>&lt;skip&gt;</code></a></td>
+<td><code>boolean</code></td>
+<td><code>-</code></td>
+<td>No description.<br /><strong>Default</strong>: <code>false</code><br /><strong>User Property</strong>: <code>merge-yaml.skip</code></td></tr>
 <tr class="a">
 <td><a href="#varSubstitution"><code>&lt;varSubstitution&gt;</code></a></td>
 <td><code>String</code></td>
 <td><code>-</code></td>
-<td>No description.<br /><strong>Default</strong>: <code>MUSTACHE</code><br /><strong>User Property</strong>: <code>merge-yaml.varSubstitution</code></td></tr></table></section><section><a id="Parameter_Details"></a>
-<h2>Parameter Details</h2><a id="files"></a><section><a id="a.3Cfiles.3E"></a>
+<td>No description.<br /><strong>Default</strong>: <code>MUSTACHE</code><br /><strong>User Property</strong>: <code>merge-yaml.varSubstitution</code></td></tr>
+<tr class="b">
+<td><a href="#varSubstitutionScope"><code>&lt;varSubstitutionScope&gt;</code></a></td>
+<td><code>String</code></td>
+<td><code>-</code></td>
+<td>No description.<br /><strong>Default</strong>: <code>ENV</code><br /><strong>User Property</strong>: <code>merge-yaml.varSubstitutionScope</code></td></tr></table></section><section><a id="Parameter_Details"></a>
+<h2>Parameter Details</h2><a id="escapeHtml"></a><section><a id="a.3CescapeHtml.3E"></a>
+<h3>&lt;escapeHtml&gt;</h3>
+<div>No description.</div>
+<ul>
+<li><strong>Type</strong>: <code>boolean</code></li>
+<li><strong>Required</strong>: <code>No</code></li>
+<li><strong>User Property</strong>: <code>merge-yaml.escapeHtml</code></li>
+<li><strong>Default</strong>: <code>true</code></li></ul><hr /></section><a id="files"></a><section><a id="a.3Cfiles.3E"></a>
 <h3>&lt;files&gt;</h3>
 <div>No description.</div>
 <ul>
@@ -138,14 +160,28 @@
 <ul>
 <li><strong>Type</strong>: <code>int</code></li>
 <li><strong>Required</strong>: <code>No</code></li>
-<li><strong>User Property</strong>: <code>merge-yaml.lineLength</code></li></ul><hr /></section><a id="varSubstitution"></a><section><a id="a.3CvarSubstitution.3E"></a>
+<li><strong>User Property</strong>: <code>merge-yaml.lineLength</code></li></ul><hr /></section><a id="skip"></a><section><a id="a.3Cskip.3E"></a>
+<h3>&lt;skip&gt;</h3>
+<div>No description.</div>
+<ul>
+<li><strong>Type</strong>: <code>boolean</code></li>
+<li><strong>Required</strong>: <code>No</code></li>
+<li><strong>User Property</strong>: <code>merge-yaml.skip</code></li>
+<li><strong>Default</strong>: <code>false</code></li></ul><hr /></section><a id="varSubstitution"></a><section><a id="a.3CvarSubstitution.3E"></a>
 <h3>&lt;varSubstitution&gt;</h3>
 <div>No description.</div>
 <ul>
 <li><strong>Type</strong>: <code>java.lang.String</code></li>
 <li><strong>Required</strong>: <code>No</code></li>
 <li><strong>User Property</strong>: <code>merge-yaml.varSubstitution</code></li>
-<li><strong>Default</strong>: <code>MUSTACHE</code></li></ul></section></section></section>
+<li><strong>Default</strong>: <code>MUSTACHE</code></li></ul><hr /></section><a id="varSubstitutionScope"></a><section><a id="a.3CvarSubstitutionScope.3E"></a>
+<h3>&lt;varSubstitutionScope&gt;</h3>
+<div>No description.</div>
+<ul>
+<li><strong>Type</strong>: <code>java.lang.String</code></li>
+<li><strong>Required</strong>: <code>No</code></li>
+<li><strong>User Property</strong>: <code>merge-yaml.varSubstitutionScope</code></li>
+<li><strong>Default</strong>: <code>ENV</code></li></ul></section></section></section>
         </main>
       </div>
     </div>
