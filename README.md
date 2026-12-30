@@ -110,6 +110,8 @@ GitHub Actions workflow [`maven-build.yml`](.github/workflows/maven-build.yml):
   `./mvnw deploy` as a branch-versioned snapshot to GitHub Packages.
 - Uses the committed Maven settings (Maven Central mirror + GitHub Packages server).
 - Publishes the Surefire/Failsafe JUnit reports to the pull request checks.
+- Runs SonarCloud analysis on non-PR builds (JaCoCo coverage report):
+  [dboeckli_merge-yaml-maven-plugin](https://sonarcloud.io/project/overview?id=dboeckli_merge-yaml-maven-plugin).
 
 ## License
 

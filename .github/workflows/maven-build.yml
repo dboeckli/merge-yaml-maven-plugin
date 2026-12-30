@@ -30,6 +30,7 @@ jobs:
       MVN_VERSION: ${{ steps.set_version.outputs.MVN_VERSION }}
       ARTIFACT_ID: ${{ steps.set_version.outputs.ARTIFACT_ID }}
       GROUP_ID: ${{ steps.set_version.outputs.GROUP_ID }}
+      ORGANIZATION: ${{ steps.set_version.outputs.ORGANIZATION }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,6 +55,7 @@ jobs:
         run: |
           echo "### ALLMYOUTPUT: $ALLMYOUTPUT"
           echo "Clean Branch Name: ${{ steps.set_version.outputs.BRANCH_NAME }}" >> $GITHUB_STEP_SUMMARY
+          echo "Organization: ${{ steps.set_version.outputs.ORGANIZATION }}" >> $GITHUB_STEP_SUMMARY
           echo "Group ID: ${{ steps.set_version.outputs.GROUP_ID }}" >> $GITHUB_STEP_SUMMARY
           echo "Artifact ID: ${{ steps.set_version.outputs.ARTIFACT_ID }}" >> $GITHUB_STEP_SUMMARY
           echo "Original Maven version: ${{ steps.set_version.outputs.MVN_VERSION }}" >> $GITHUB_STEP_SUMMARY
@@ -128,3 +130,41 @@ jobs:
           files: |
             ./target/surefire-reports/TEST-*.xml
             ./target/failsafe-reports/TEST-*.xml
+
+      - name: Analyze with SonarCloud
+        if: github.event_name != 'pull_request'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          BRANCH_MVN_VERSION: ${{ needs.setup.outputs.BRANCH_MVN_VERSION }}
+          BRANCH_NAME: ${{ needs.setup.outputs.BRANCH_NAME }}
+          ORGANIZATION: ${{ needs.setup.outputs.ORGANIZATION }}
+          ARTIFACT_ID: ${{ needs.setup.outputs.ARTIFACT_ID }}
+        run: |
+          set -o pipefail
+          set -o nounset
+          set -o errexit
+
+          if [ -z "${SONAR_TOKEN}" ]; then
+            echo "::error::Required parameter SONAR_TOKEN is not set"
+            exit 1
+          fi
+
+          if [[ "${BRANCH_NAME}" == "master" || "${BRANCH_NAME}" == "main" ]]; then
+            ./mvnw -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+              -Dsonar.token="${SONAR_TOKEN}" \
+              -Dsonar.host.url=https://sonarcloud.io \
+              -Dsonar.sourceEncoding=UTF-8 \
+              -Dsonar.organization="${ORGANIZATION}" \
+              -Dsonar.projectKey="${ORGANIZATION}_${ARTIFACT_ID}" \
+              -Dsonar.branch.name=main
+          else
+            ./mvnw -B versions:set -e -DnewVersion="${BRANCH_MVN_VERSION}"
+            ./mvnw -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+              -Dsonar.token="${SONAR_TOKEN}" \
+              -Dsonar.host.url=https://sonarcloud.io \
+              -Dsonar.sourceEncoding=UTF-8 \
+              -Dsonar.organization="${ORGANIZATION}" \
+              -Dsonar.projectKey="${ORGANIZATION}_${ARTIFACT_ID}" \
+              -Dsonar.branch.name="${BRANCH_NAME}" \
+              -Dsonar.branch.target=main
+          fi
