@@ -1,0 +1,23 @@
+# AGENTS.md
+
+## Project
+Single-module Maven plugin (`packaging: maven-plugin`, Java 17 release). Goal prefix `merge-yaml`, single goal `mergeYaml` in `MergeYamlMojo`; merge logic lives in package-private `YamlMerger` (`src/main/java/io/github/dboeckli/maven/`). Drop-in replacement for `cd.connect.maven:merge-yaml-plugin`.
+
+## Commands
+- Full build: `./mvnw verify` (runs JUnit 5 unit tests, then `maven-invoker-plugin` ITs, plus JaCoCo report to `target/site/jacoco/jacoco.xml`).
+- Single unit test: `./mvnw test -Dtest=YamlMergerTest#mergesMapsRecursivelyAndOverridesScalars`.
+- Single IT: `./mvnw verify -Dinvoker.test=<it-dir-name>` (e.g. `two-files-flow`). ITs install the plugin into `target/local-repo` and run projects under `src/it/` using `src/it/settings.xml`.
+- Local builds don't need `.github/workflows/maven-settings.xml`; CI passes it via `MAVEN_ARGS` and builds with Java 25.
+
+## Testing
+- Unit tests (`src/test/java/io/github/dboeckli/maven/YamlMergerTest.java`) call `YamlMerger.merge` directly.
+- ITs are directories under `src/it/` with `pom.xml`, `invoker.properties`, `expected.yaml`, and `verify.groovy` comparing generated YAML byte-for-byte to `expected.yaml`.
+- IT plugin coordinates are templated (`@project.groupId@`, etc.); existing ITs bind `generate-resources` despite the Mojo's default phase `INITIALIZE`.
+
+## Implementation notes
+- `varSubstitution` (`MUSTACHE` default, `NONE`) is a `String` parsed via `VarSubstitution.valueOf(...)`; MUSTACHE substitutes `System.getenv()` into each file **before** YAML parsing.
+- `flowStyle` is `DumperOptions.FlowStyle` (`AUTO`/`BLOCK`/`FLOW`), applied to both `Yaml` load and dump options.
+- `indentSize` and `lineLength` are accepted parameters but intentionally ignored (compatibility).
+- Merge semantics: recursive map merge, list append, later scalar overrides earlier; list/non-list or map/scalar conflicts throw `IllegalArgumentException`. `null` values are kept.
+- Merge result uses `LinkedHashMap` and is written UTF-8 via `FileUtils.write`; expected YAML output depends on key insertion order.
+- No `docs/agents/*` or other repo instruction config exists; don't invent one.
