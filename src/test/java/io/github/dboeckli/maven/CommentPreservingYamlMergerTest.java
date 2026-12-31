@@ -48,14 +48,16 @@ class CommentPreservingYamlMergerTest {
 
     private String merge(MergeOptions options, String varSubstitution, Map<String, Object> scope, File... files)
             throws Exception {
-        return CommentPreservingYamlMerger.merge(java.util.List.of(files), scope, varSubstitution,
-                DumperOptions.FlowStyle.BLOCK, true, options, 0, 0);
+        CommentPreservingYamlMerger.MergeSettings settings = new CommentPreservingYamlMerger.MergeSettings(scope,
+                varSubstitution, DumperOptions.FlowStyle.BLOCK, true, 0, 0);
+        return CommentPreservingYamlMerger.merge(java.util.List.of(files), settings, options);
     }
 
     private String mergeWithFormatting(MergeOptions options, DumperOptions.FlowStyle flowStyle, int indentSize,
             int lineLength, File... files) throws Exception {
-        return CommentPreservingYamlMerger.merge(java.util.List.of(files), new HashMap<>(), "NONE", flowStyle, true,
-                options, indentSize, lineLength);
+        CommentPreservingYamlMerger.MergeSettings settings = new CommentPreservingYamlMerger.MergeSettings(
+                new HashMap<>(), "NONE", flowStyle, true, indentSize, lineLength);
+        return CommentPreservingYamlMerger.merge(java.util.List.of(files), settings, options);
     }
 
     private MergeOptions options(MergeOptions.ListMergeStrategy strategy, MergeOptions.NullHandling nullHandling,
@@ -273,31 +275,33 @@ class CommentPreservingYamlMergerTest {
     @Test
     void rejectsUnsupportedTags() throws Exception {
         File file = yaml("tag.yaml", "foo: !!java.net.URL \"http://example.com\"\n");
+        MergeOptions options = defaults();
 
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> merge(defaults(), file));
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> merge(options, file));
         assertTrue(error.getMessage().startsWith("Unsupported YAML tag: "), error.getMessage());
     }
 
     @Test
     void handlesEmptyDocumentsNonMappingRootsAndCollectionTags() throws Exception {
         File empty = yaml("empty.yaml", "");
-        String output = merge(defaults(), empty);
+        MergeOptions options = defaults();
+        String output = merge(options, empty);
         assertFalse(output.isEmpty());
 
         File listRoot = yaml("list-root.yaml", "- one\n");
         IllegalArgumentException rootError = assertThrows(IllegalArgumentException.class,
-                () -> merge(defaults(), listRoot));
+                () -> merge(options, listRoot));
         assertTrue(rootError.getMessage().startsWith("Expected YAML mapping at document root in file: "),
                 rootError.getMessage());
 
         File taggedMap = yaml("tagged-map.yaml", "!custom {foo: bar}\n");
         IllegalArgumentException mapTagError = assertThrows(IllegalArgumentException.class,
-                () -> merge(defaults(), taggedMap));
+                () -> merge(options, taggedMap));
         assertTrue(mapTagError.getMessage().startsWith("Unsupported YAML tag: !custom"), mapTagError.getMessage());
 
         File taggedSequence = yaml("tagged-sequence.yaml", "foo: !custom [a]\n");
         IllegalArgumentException sequenceTagError = assertThrows(IllegalArgumentException.class,
-                () -> merge(defaults(), taggedSequence));
+                () -> merge(options, taggedSequence));
         assertTrue(sequenceTagError.getMessage().startsWith("Unsupported YAML tag: !custom"),
                 sequenceTagError.getMessage());
     }
@@ -370,13 +374,16 @@ class CommentPreservingYamlMergerTest {
     @Test
     void rejectsNonScalarMapKeys() throws Exception {
         File file = yaml("complex-key.yaml", "? [a, b]\n: value\n");
+        MergeOptions defaultOptions = defaults();
+        MergeOptions prefixOptions = options(MergeOptions.ListMergeStrategy.APPEND, MergeOptions.NullHandling.KEEP,
+                "_");
 
         IllegalArgumentException keyIdError = assertThrows(IllegalArgumentException.class,
-                () -> merge(defaults(), file));
+                () -> merge(defaultOptions, file));
         assertEquals("Unsupported non-scalar map key", keyIdError.getMessage());
 
         IllegalArgumentException keyNameError = assertThrows(IllegalArgumentException.class,
-                () -> merge(options(MergeOptions.ListMergeStrategy.APPEND, MergeOptions.NullHandling.KEEP, "_"), file));
+                () -> merge(prefixOptions, file));
         assertEquals("Unsupported non-scalar map key", keyNameError.getMessage());
     }
 
@@ -384,25 +391,26 @@ class CommentPreservingYamlMergerTest {
     void keepsConflictErrorMessages() throws Exception {
         File scalar = yaml("scalar.yaml", "items: scalar\n");
         File list = yaml("list.yaml", "items:\n  - a\n");
+        MergeOptions options = defaults();
         IllegalArgumentException listError = assertThrows(IllegalArgumentException.class,
-                () -> merge(defaults(), scalar, list));
+                () -> merge(options, scalar, list));
         assertEquals("Cannot merge a list with a non-list: items", listError.getMessage());
 
         File stringValue = yaml("string.yaml", "foo: scalar\n");
         File mapValue = yaml("map.yaml", "foo:\n  bar: true\n");
         IllegalArgumentException mapError = assertThrows(IllegalArgumentException.class,
-                () -> merge(defaults(), stringValue, mapValue));
+                () -> merge(options, stringValue, mapValue));
         assertEquals("Cannot merge complex element into a simple element: foo", mapError.getMessage());
 
         File intValue = yaml("int.yaml", "foo: 1\n");
         IllegalArgumentException unknownError = assertThrows(IllegalArgumentException.class,
-                () -> merge(defaults(), intValue, mapValue));
+                () -> merge(options, intValue, mapValue));
         assertTrue(unknownError.getMessage().startsWith("Cannot merge element of unknown type: foo: "),
                 unknownError.getMessage());
 
         File listValue = yaml("list-conflict.yaml", "foo:\n  - a\n");
         IllegalArgumentException listMapError = assertThrows(IllegalArgumentException.class,
-                () -> merge(defaults(), listValue, mapValue));
+                () -> merge(options, listValue, mapValue));
         assertTrue(listMapError.getMessage().startsWith("Cannot merge element of unknown type: foo: "),
                 listMapError.getMessage());
     }

@@ -302,7 +302,7 @@ class MergeYamlMojoTest {
     }
 
     @Test
-    void failsOnMissingLiteralFileWhenIgnoreMissingFilesIsDisabled() throws Exception {
+    void failsOnMissingLiteralFileWhenIgnoreMissingFilesIsDisabled() {
         MergeYamlMojo mojo = new MergeYamlMojo();
         mojo.baseDir = tempDir.toFile();
         mojo.finalYaml = tempDir.resolve("out.yaml").toString();

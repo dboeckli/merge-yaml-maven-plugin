@@ -107,64 +107,83 @@ public class MergeYamlMojo extends AbstractMojo {
             getLog().info("Skipping YAML merge");
             return;
         }
-        if (indentSize < 0) {
-            throw new MojoFailureException("indentSize must not be negative");
-        }
-        if (lineLength < 0) {
-            throw new MojoFailureException("lineLength must not be negative");
-        }
+        validateFormattingOptions();
 
         MergeOptions options = mergeOptions();
         Map<String, Object> scope = buildScope(System.getenv(), System.getProperties(), project, varSubstitutionScope);
         File effectiveBaseDir = effectiveBaseDir();
 
         try {
-            YamlFileResolver.Resolution resolution = YamlFileResolver.resolve(files, effectiveBaseDir,
-                    ignoreMissingFiles);
-            for (String warning : resolution.warnings()) {
-                getLog().warn(warning);
-            }
-            List<File> resolvedFiles = resolution.files();
-            if (resolvedFiles.isEmpty()) {
-                throw new MojoFailureException("No YAML files to merge");
-            }
-            if (logFiles) {
-                for (int i = 0; i < resolvedFiles.size(); i++) {
-                    getLog().info(
-                            "Merging YAML file " + (i + 1) + "/" + resolvedFiles.size() + ": " + resolvedFiles.get(i));
-                }
-            }
-
-            String output;
-            if (options.preserveComments()) {
-                output = CommentPreservingYamlMerger.merge(resolvedFiles, scope, varSubstitution, flowStyle, escapeHtml,
-                        options, indentSize, lineLength);
-            }
-            else {
-                Map<String, Object> merged = YamlMerger.merge(resolvedFiles, scope, varSubstitution, flowStyle,
-                        escapeHtml, options);
-                DumperOptions opts = new DumperOptions();
-                opts.setDefaultFlowStyle(flowStyle);
-                if (indentSize > 0) {
-                    opts.setIndent(indentSize);
-                }
-                if (lineLength > 0) {
-                    opts.setWidth(lineLength);
-                }
-                output = new Yaml(opts).dump(merged);
-            }
-
-            File outputFile = resolveOutputFile(effectiveBaseDir);
-            if (check) {
-                checkOutput(outputFile, output);
-            }
-            else {
-                FileUtils.write(outputFile, output, StandardCharsets.UTF_8);
-                getLog().debug("Written " + finalYaml);
-            }
+            List<File> resolvedFiles = resolveFiles(effectiveBaseDir);
+            String output = renderOutput(resolvedFiles, scope, options);
+            writeOutput(resolveOutputFile(effectiveBaseDir), output);
         }
         catch (IOException e) {
             throw new MojoFailureException("Unable to merge yaml", e);
+        }
+    }
+
+    private void validateFormattingOptions() throws MojoFailureException {
+        if (indentSize < 0) {
+            throw new MojoFailureException("indentSize must not be negative");
+        }
+        if (lineLength < 0) {
+            throw new MojoFailureException("lineLength must not be negative");
+        }
+    }
+
+    private List<File> resolveFiles(File effectiveBaseDir) throws MojoFailureException, IOException {
+        YamlFileResolver.Resolution resolution = YamlFileResolver.resolve(files, effectiveBaseDir, ignoreMissingFiles);
+        for (String warning : resolution.warnings()) {
+            getLog().warn(warning);
+        }
+        List<File> resolvedFiles = resolution.files();
+        if (resolvedFiles.isEmpty()) {
+            throw new MojoFailureException("No YAML files to merge");
+        }
+        if (logFiles) {
+            logResolvedFiles(resolvedFiles);
+        }
+        return resolvedFiles;
+    }
+
+    private void logResolvedFiles(List<File> resolvedFiles) {
+        for (int i = 0; i < resolvedFiles.size(); i++) {
+            getLog().info("Merging YAML file " + (i + 1) + "/" + resolvedFiles.size() + ": " + resolvedFiles.get(i));
+        }
+    }
+
+    private String renderOutput(List<File> resolvedFiles, Map<String, Object> scope, MergeOptions options)
+            throws IOException {
+        if (options.preserveComments()) {
+            CommentPreservingYamlMerger.MergeSettings settings = new CommentPreservingYamlMerger.MergeSettings(scope,
+                    varSubstitution, flowStyle, escapeHtml, indentSize, lineLength);
+            return CommentPreservingYamlMerger.merge(resolvedFiles, settings, options);
+        }
+        Map<String, Object> merged = YamlMerger.merge(resolvedFiles, scope, varSubstitution, flowStyle, escapeHtml,
+                options);
+        return new Yaml(dumperOptions()).dump(merged);
+    }
+
+    private DumperOptions dumperOptions() {
+        DumperOptions opts = new DumperOptions();
+        opts.setDefaultFlowStyle(flowStyle);
+        if (indentSize > 0) {
+            opts.setIndent(indentSize);
+        }
+        if (lineLength > 0) {
+            opts.setWidth(lineLength);
+        }
+        return opts;
+    }
+
+    private void writeOutput(File outputFile, String output) throws IOException, MojoFailureException {
+        if (check) {
+            checkOutput(outputFile, output);
+        }
+        else {
+            FileUtils.write(outputFile, output, StandardCharsets.UTF_8);
+            getLog().debug("Written " + finalYaml);
         }
     }
 

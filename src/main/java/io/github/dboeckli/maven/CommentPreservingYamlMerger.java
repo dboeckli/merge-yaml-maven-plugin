@@ -48,9 +48,7 @@ final class CommentPreservingYamlMerger {
     private CommentPreservingYamlMerger() {
     }
 
-    static String merge(List<File> files, Map<String, Object> scope, String varSubstitution,
-            DumperOptions.FlowStyle flowStyle, boolean escapeHtml, MergeOptions options, int indentSize, int lineLength)
-            throws IOException {
+    static String merge(List<File> files, MergeSettings settings, MergeOptions options) throws IOException {
         LoadSettings loadSettings = LoadSettings.builder()
             .setParseComments(true)
             .setAllowNonScalarKeys(true)
@@ -58,7 +56,8 @@ final class CommentPreservingYamlMerger {
             .build();
         MappingNode merged = new MappingNode(Tag.MAP, new ArrayList<NodeTuple>(), FlowStyle.BLOCK);
         for (File file : files) {
-            String content = YamlMerger.readAndSubstitute(file, scope, varSubstitution, escapeHtml);
+            String content = YamlMerger.readAndSubstitute(file, settings.scope(), settings.varSubstitution(),
+                    settings.escapeHtml());
             Node root = parse(content, loadSettings);
             if (root == null) {
                 continue;
@@ -70,8 +69,8 @@ final class CommentPreservingYamlMerger {
             filterIgnoredKeys(mapping, options.keyIgnorePrefix());
             mergeMapping(merged, mapping, options);
         }
-        applyFlowStyle(merged, flowStyle);
-        return dump(merged, flowStyle, indentSize, lineLength);
+        applyFlowStyle(merged, settings.flowStyle());
+        return dump(merged, settings.flowStyle(), settings.indentSize(), settings.lineLength());
     }
 
     private static Node parse(String content, LoadSettings loadSettings) {
@@ -133,75 +132,104 @@ final class CommentPreservingYamlMerger {
 
     private static void mergeMapping(MappingNode target, MappingNode source, MergeOptions options) {
         applyMergedComments(target, source, target);
+        Map<String, NodeTuple> tuples = indexTuples(target);
+        for (NodeTuple incomingTuple : source.getValue()) {
+            mergeTuple(tuples, incomingTuple, options);
+        }
+        target.setValue(new ArrayList<>(tuples.values()));
+    }
+
+    private static Map<String, NodeTuple> indexTuples(MappingNode target) {
         Map<String, NodeTuple> tuples = new LinkedHashMap<>();
         for (NodeTuple tuple : target.getValue()) {
             tuples.put(keyId(tuple.getKeyNode()), tuple);
         }
-        for (NodeTuple incomingTuple : source.getValue()) {
-            Node incomingKey = incomingTuple.getKeyNode();
-            Node incomingValue = incomingTuple.getValueNode();
-            String keyId = keyId(incomingKey);
-            NodeTuple existing = tuples.get(keyId);
-            if (existing == null) {
-                if (isNull(incomingValue)) {
-                    if (options.nullHandling() == MergeOptions.NullHandling.SKIP
-                            || options.nullHandling() == MergeOptions.NullHandling.REMOVE) {
-                        continue;
-                    }
-                    tuples.put(keyId, new NodeTuple(incomingKey, incomingValue));
-                    continue;
-                }
-                tuples.put(keyId, new NodeTuple(incomingKey, initialValue(incomingValue, options)));
-                continue;
-            }
-            if (isNull(incomingValue)) {
-                if (options.nullHandling() == MergeOptions.NullHandling.KEEP) {
-                    applyMergedComments(existing.getKeyNode(), incomingKey, existing.getKeyNode());
-                    applyMergedComments(existing.getValueNode(), incomingValue, incomingValue);
-                    tuples.put(keyId, new NodeTuple(existing.getKeyNode(), incomingValue));
-                }
-                else if (options.nullHandling() == MergeOptions.NullHandling.REMOVE) {
-                    tuples.remove(keyId);
-                }
-                continue;
-            }
-            String keyName = keyName(incomingKey);
-            Node existingValue = existing.getValueNode();
-            applyMergedComments(existing.getKeyNode(), incomingKey, existing.getKeyNode());
-            if (isNull(existingValue)) {
-                Node initial = initialValue(incomingValue, options);
-                applyMergedComments(existingValue, initial, initial);
-                tuples.put(keyId, new NodeTuple(existing.getKeyNode(), initial));
-                continue;
-            }
-            if (incomingValue instanceof MappingNode incomingMap) {
-                if (existingValue instanceof MappingNode existingMap) {
-                    mergeMapping(existingMap, incomingMap, options);
-                    tuples.put(keyId, new NodeTuple(existing.getKeyNode(), existingMap));
-                }
-                else if (isStringScalar(existingValue)) {
-                    throw new IllegalArgumentException(
-                            "Cannot merge complex element into a simple element: " + keyName);
-                }
-                else {
-                    throw unknownValueType(keyName);
-                }
-            }
-            else if (incomingValue instanceof SequenceNode incomingSequence) {
-                if (existingValue instanceof SequenceNode existingSequence) {
-                    SequenceNode mergedSequence = mergeSequence(existingSequence, incomingSequence, options);
-                    tuples.put(keyId, new NodeTuple(existing.getKeyNode(), mergedSequence));
-                }
-                else {
-                    throw new IllegalArgumentException("Cannot merge a list with a non-list: " + keyName);
-                }
-            }
-            else {
-                applyMergedComments(existingValue, incomingValue, incomingValue);
-                tuples.put(keyId, new NodeTuple(existing.getKeyNode(), incomingValue));
-            }
+        return tuples;
+    }
+
+    private static void mergeTuple(Map<String, NodeTuple> tuples, NodeTuple incomingTuple, MergeOptions options) {
+        Node incomingKey = incomingTuple.getKeyNode();
+        Node incomingValue = incomingTuple.getValueNode();
+        String keyId = keyId(incomingKey);
+        NodeTuple existing = tuples.get(keyId);
+        if (existing == null) {
+            mergeNewKey(tuples, keyId, incomingKey, incomingValue, options);
+            return;
         }
-        target.setValue(new ArrayList<>(tuples.values()));
+        if (isNull(incomingValue)) {
+            mergeNullValue(tuples, keyId, existing, incomingKey, incomingValue, options);
+            return;
+        }
+        mergeExistingKey(tuples, keyId, existing, incomingKey, incomingValue, options);
+    }
+
+    private static void mergeNewKey(Map<String, NodeTuple> tuples, String keyId, Node incomingKey, Node incomingValue,
+            MergeOptions options) {
+        if (isNull(incomingValue) && (options.nullHandling() == MergeOptions.NullHandling.SKIP
+                || options.nullHandling() == MergeOptions.NullHandling.REMOVE)) {
+            return;
+        }
+        tuples.put(keyId, new NodeTuple(incomingKey, initialValue(incomingValue, options)));
+    }
+
+    private static void mergeNullValue(Map<String, NodeTuple> tuples, String keyId, NodeTuple existing,
+            Node incomingKey, Node incomingValue, MergeOptions options) {
+        if (options.nullHandling() == MergeOptions.NullHandling.KEEP) {
+            applyMergedComments(existing.getKeyNode(), incomingKey, existing.getKeyNode());
+            applyMergedComments(existing.getValueNode(), incomingValue, incomingValue);
+            tuples.put(keyId, new NodeTuple(existing.getKeyNode(), incomingValue));
+        }
+        else if (options.nullHandling() == MergeOptions.NullHandling.REMOVE) {
+            tuples.remove(keyId);
+        }
+    }
+
+    private static void mergeExistingKey(Map<String, NodeTuple> tuples, String keyId, NodeTuple existing,
+            Node incomingKey, Node incomingValue, MergeOptions options) {
+        String keyName = keyName(incomingKey);
+        Node existingValue = existing.getValueNode();
+        applyMergedComments(existing.getKeyNode(), incomingKey, existing.getKeyNode());
+        if (isNull(existingValue)) {
+            Node initial = initialValue(incomingValue, options);
+            applyMergedComments(existingValue, initial, initial);
+            tuples.put(keyId, new NodeTuple(existing.getKeyNode(), initial));
+            return;
+        }
+        if (incomingValue instanceof MappingNode incomingMap) {
+            mergeExistingMap(tuples, keyId, existing, existingValue, incomingMap, keyName, options);
+        }
+        else if (incomingValue instanceof SequenceNode incomingSequence) {
+            mergeExistingSequence(tuples, keyId, existing, existingValue, incomingSequence, keyName, options);
+        }
+        else {
+            applyMergedComments(existingValue, incomingValue, incomingValue);
+            tuples.put(keyId, new NodeTuple(existing.getKeyNode(), incomingValue));
+        }
+    }
+
+    private static void mergeExistingMap(Map<String, NodeTuple> tuples, String keyId, NodeTuple existing,
+            Node existingValue, MappingNode incomingMap, String keyName, MergeOptions options) {
+        if (existingValue instanceof MappingNode existingMap) {
+            mergeMapping(existingMap, incomingMap, options);
+            tuples.put(keyId, new NodeTuple(existing.getKeyNode(), existingMap));
+        }
+        else if (isStringScalar(existingValue)) {
+            throw new IllegalArgumentException("Cannot merge complex element into a simple element: " + keyName);
+        }
+        else {
+            throw unknownValueType(keyName);
+        }
+    }
+
+    private static void mergeExistingSequence(Map<String, NodeTuple> tuples, String keyId, NodeTuple existing,
+            Node existingValue, SequenceNode incomingSequence, String keyName, MergeOptions options) {
+        if (existingValue instanceof SequenceNode existingSequence) {
+            SequenceNode mergedSequence = mergeSequence(existingSequence, incomingSequence, options);
+            tuples.put(keyId, new NodeTuple(existing.getKeyNode(), mergedSequence));
+        }
+        else {
+            throw new IllegalArgumentException("Cannot merge a list with a non-list: " + keyName);
+        }
     }
 
     private static SequenceNode mergeSequence(SequenceNode existing, SequenceNode incoming, MergeOptions options) {
@@ -287,7 +315,10 @@ final class CommentPreservingYamlMerger {
             }
             return result;
         }
-        ScalarNode scalar = (ScalarNode) node;
+        return scalarToValue((ScalarNode) node);
+    }
+
+    private static Object scalarToValue(ScalarNode scalar) {
         Tag tag = scalar.getTag();
         String value = scalar.getValue();
         if (Tag.NULL.equals(tag)) {
@@ -297,27 +328,35 @@ final class CommentPreservingYamlMerger {
             return Boolean.parseBoolean(value);
         }
         if (Tag.INT.equals(tag)) {
-            try {
-                return Integer.valueOf(value);
-            }
-            catch (NumberFormatException ex) {
-                try {
-                    return Long.valueOf(value);
-                }
-                catch (NumberFormatException ignored) {
-                    return value;
-                }
-            }
+            return parseInteger(value);
         }
         if (Tag.FLOAT.equals(tag)) {
+            return parseFloat(value);
+        }
+        return value;
+    }
+
+    private static Object parseInteger(String value) {
+        try {
+            return Integer.valueOf(value);
+        }
+        catch (NumberFormatException ex) {
             try {
-                return Double.valueOf(value);
+                return Long.valueOf(value);
             }
-            catch (NumberFormatException ex) {
+            catch (NumberFormatException ignored) {
                 return value;
             }
         }
-        return value;
+    }
+
+    private static Object parseFloat(String value) {
+        try {
+            return Double.valueOf(value);
+        }
+        catch (NumberFormatException ex) {
+            return value;
+        }
     }
 
     private static boolean isNull(Node node) {
@@ -420,6 +459,10 @@ final class CommentPreservingYamlMerger {
             return FlowStyle.AUTO;
         }
         return FlowStyle.valueOf(flowStyle.name());
+    }
+
+    record MergeSettings(Map<String, Object> scope, String varSubstitution, DumperOptions.FlowStyle flowStyle,
+            boolean escapeHtml, int indentSize, int lineLength) {
     }
 
 }
