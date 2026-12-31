@@ -24,12 +24,6 @@
       "matchDatasources": ["maven"],
       "matchPackageNames": ["org.apache.maven:apache-maven"],
       "ignoreUnstable": false
-    },
-    {
-      "description": "Look up this project's own artifact on Maven Central (not present on the Google mirror)",
-      "matchDatasources": ["maven"],
-      "matchPackageNames": ["io.github.dboeckli:merge-yaml-maven-plugin"],
-      "registryUrls": ["https://repo.maven.apache.org/maven2/"]
     }
   ],
   "customManagers": [
