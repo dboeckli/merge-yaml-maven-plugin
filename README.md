@@ -207,12 +207,11 @@ GitHub Actions workflow [`maven-build.yml`](.github/workflows/maven-build.yml):
 - Pull requests: `./mvnw verify` (no deploy).
 - Push to `main`/`master`/`feature/**`/`release/**` and scheduled runs:
   `./mvnw deploy` as a branch-versioned snapshot to GitHub Packages.
-- Pull requests targeting `main` and pushes to `main` additionally run a
-  `Maven 4 Build` job with a checksum-verified, pinned Maven 4
-  (`MAVEN4_VERSION`, currently `4.0.0-rc-7`): `mvn -B verify` including unit
-  tests and Invoker ITs, without deploy, Sonar or publishing. The default
-  wrapper and release workflow stay on Maven 3.10.3. Renovate updates
-  `MAVEN4_VERSION` alongside the Maven POM dependencies and wrapper.
+- Maven 4 compatibility is tested via Renovate: the wrapper and release
+  workflow stay on Maven 3.10.3, while Renovate proposes stable Maven 3.10.x
+  and Maven 4 release-candidate wrapper updates as separate PRs. The Maven 4 PR
+  runs the normal `./mvnw verify` build (unit tests and Invoker ITs) and stays
+  unmerged until Maven 4 is final.
 - Uses the committed Maven settings (Maven Central mirror + GitHub Packages server).
 - Publishes Surefire and Maven Invoker IT reports (converted to JUnit XML) to the pull
   request checks and uploads native Invoker reports/build logs as the
