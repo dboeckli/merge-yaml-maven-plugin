@@ -20,10 +20,12 @@
       "registryUrls": ["https://maven-central.storage-download.googleapis.com/maven2/"]
     },
     {
-      "description": "Allow Maven 4 release candidates for the CI Maven 4 pin",
+      "description": "Propose stable Maven 3.10.x and Maven 4 release candidates as separate PRs (Maven 4 PR stays unmerged until final release)",
       "matchDatasources": ["maven"],
       "matchPackageNames": ["org.apache.maven:apache-maven"],
-      "ignoreUnstable": false
+      "allowedVersions": "/^(?:3\\.\\d+\\.\\d+|4\\.\\d+\\.\\d+(?:-.*)?)$/",
+      "ignoreUnstable": false,
+      "separateMajorMinor": true
     }
   ],
   "customManagers": [
@@ -35,15 +37,6 @@
       "managerFilePatterns": ["/^\\.github\\/workflows\\/(maven-build|release)\\.ya?ml$/"],
       "matchStrings": ["  JAVA_VERSION:[\\t ]*(?<currentValue>\\d+)"],
       "autoReplaceStringTemplate": "  JAVA_VERSION: {{{newValue}}}"
-    },
-    {
-      "description": "Parse and change MAVEN4_VERSION in GitHub workflows",
-      "customType": "regex",
-      "datasourceTemplate": "maven",
-      "depNameTemplate": "org.apache.maven:apache-maven",
-      "managerFilePatterns": ["/^\\.github\\/workflows\\/maven-build\\.ya?ml$/"],
-      "matchStrings": ["  MAVEN4_VERSION:[\\t ]*(?<currentValue>\\S+)"],
-      "autoReplaceStringTemplate": "  MAVEN4_VERSION: {{{newValue}}}"
     }
   ]
 }
