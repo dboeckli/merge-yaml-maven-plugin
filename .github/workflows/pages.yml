@@ -8,7 +8,7 @@ env:
 on:
   push:
     branches: ["main"]
-    tags: ["merge-yaml-maven-plugin-*"]
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       version:
@@ -45,19 +45,28 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          PREFIX="merge-yaml-maven-plugin-"
+          PREFIX="v"
+          LEGACY_PREFIX="merge-yaml-maven-plugin-"
           git fetch --tags --force
-          LATEST_TAG="$(git tag --list "${PREFIX}*" --sort=-v:refname | head -n 1)"
+          LATEST_TAG="$(git tag --list "${PREFIX}[0-9]*" --sort=-v:refname | head -n 1)"
           if [ -z "${LATEST_TAG}" ]; then
-            echo "::error::No release tags matching ${PREFIX}* found"
+            LATEST_TAG="$(git tag --list "${LEGACY_PREFIX}*" --sort=-v:refname | head -n 1)"
+          fi
+          if [ -z "${LATEST_TAG}" ]; then
+            echo "::error::No release tags matching ${PREFIX}<version> or ${LEGACY_PREFIX}<version> found"
             exit 1
           fi
           RELEASE_EVENT="false"
-          if [[ "${GITHUB_REF_TYPE}" == "tag" && "${GITHUB_REF_NAME}" == "${PREFIX}"* ]]; then
+          if [[ "${GITHUB_REF_TYPE}" == "tag" && ( "${GITHUB_REF_NAME}" == "${PREFIX}"* || "${GITHUB_REF_NAME}" == "${LEGACY_PREFIX}"* ) ]]; then
             TAG="${GITHUB_REF_NAME}"
             RELEASE_EVENT="true"
           elif [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" && -n "${INPUT_VERSION:-}" ]]; then
-            TAG="${PREFIX}${INPUT_VERSION#${PREFIX}}"
+            VERSION_INPUT="${INPUT_VERSION#${PREFIX}}"
+            VERSION_INPUT="${VERSION_INPUT#${LEGACY_PREFIX}}"
+            TAG="${PREFIX}${VERSION_INPUT}"
+            if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+              TAG="${LEGACY_PREFIX}${VERSION_INPUT}"
+            fi
             RELEASE_EVENT="true"
           else
             TAG="${LATEST_TAG}"
@@ -67,7 +76,9 @@ jobs:
             exit 1
           fi
           VERSION="${TAG#${PREFIX}}"
+          VERSION="${VERSION#${LEGACY_PREFIX}}"
           LATEST_VERSION="${LATEST_TAG#${PREFIX}}"
+          LATEST_VERSION="${LATEST_VERSION#${LEGACY_PREFIX}}"
           IS_LATEST="false"
           if [[ "${VERSION}" == "${LATEST_VERSION}" ]]; then
             IS_LATEST="true"
