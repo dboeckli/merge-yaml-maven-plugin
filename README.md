@@ -243,9 +243,11 @@ Release steps:
 1. Ensure `main` has a `-SNAPSHOT` version (e.g. `1.0.1-SNAPSHOT`).
 2. Run the `Maven Release` workflow manually on `main` (`workflow_dispatch`).
 3. The workflow runs `./mvnw -B -Pcentral release:prepare release:perform`: it creates the
-   release commit/tag, attaches sources and Javadoc JARs, signs all artifacts with GPG
-   and publishes the bundle via the Central Portal (`autoPublish=true`, waits for
-   `published`), then commits the next `-SNAPSHOT` version.
+   release commit/tag (`v<version>`, e.g. `v1.0.3`, so Renovate matches the GitHub Release
+   and shows its release notes), attaches sources and Javadoc JARs, signs all artifacts
+   with GPG and publishes the bundle via the Central Portal (`autoPublish=true`, waits for
+   `published`), then commits the next `-SNAPSHOT` version. Older releases keep their
+   legacy `merge-yaml-maven-plugin-<version>` tags.
 4. After a successful publish it creates a GitHub Release for the release tag with
    auto-generated release notes (categories/exclusions configured in
    [`.github/release.yml`](.github/release.yml)).
