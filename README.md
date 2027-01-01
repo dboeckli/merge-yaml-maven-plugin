@@ -241,8 +241,13 @@ Required repository configuration:
 Release steps:
 
 1. Ensure `main` has a `-SNAPSHOT` version (e.g. `1.0.1-SNAPSHOT`).
-2. Run the `Maven Release` workflow manually on `main` (`workflow_dispatch`).
-3. The workflow runs `./mvnw -B -Pcentral release:prepare release:perform`: it creates the
+2. Run the `Maven Release` workflow manually on `main` (`workflow_dispatch`). The optional
+   `version` input selects the release version (e.g. `1.1.0`; a leading `v` is accepted).
+   Leave it empty to release the current POM base version without `-SNAPSHOT`
+   (e.g. `1.0.4-SNAPSHOT` → `1.0.4`). The version must be `MAJOR.MINOR.PATCH` and not
+   lower than the current release base.
+3. The workflow runs `./mvnw -B -Pcentral release:prepare release:perform` with
+   `-DreleaseVersion=<version>` and `-DdevelopmentVersion=<next patch>-SNAPSHOT`: it creates the
    release commit/tag (`v<version>`, e.g. `v1.0.3`, so Renovate matches the GitHub Release
    and shows its release notes), attaches sources and Javadoc JARs, signs all artifacts
    with GPG and publishes the bundle via the Central Portal (`autoPublish=true`, waits for
