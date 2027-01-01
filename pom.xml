@@ -397,7 +397,7 @@
             <version>${maven-release-plugin.version}</version>
             <configuration>
               <arguments>-Pcentral</arguments>
-              <tagName>v@{project.version}</tagName>
+              <tag>v@{project.version}</tag>
             </configuration>
           </plugin>
         </plugins>
